@@ -1,0 +1,859 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Laboratório Interativo de PLN: Bag of Words (Etapa 3)</title>
+    <!-- Tailwind CSS para estilização moderna e responsiva -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Inter e Fira Code para blocos de código -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Fira+Code:wght@400;500;600&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                        mono: ['Fira Code', 'monospace'],
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        /* Animações e estilos personalizados para interatividade fluida */
+        .token-badge {
+            transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+            user-select: none;
+        }
+        .token-badge:active {
+            transform: scale(0.95);
+        }
+        .drop-zone-active {
+            transform: scale(1.04);
+            box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.5);
+            border-color: #3b82f6 !important;
+        }
+        .scanning-cell {
+            transform: translateY(-4px) scale(1.05);
+            box-shadow: 0 10px 15px -3px rgba(245, 158, 11, 0.35);
+            border-color: #f59e0b !important;
+            background-color: #fef3c7 !important;
+        }
+        .code-line {
+            transition: background-color 0.2s ease, border-left-color 0.2s ease;
+            border-left: 3px solid transparent;
+        }
+        .code-line-active {
+            background-color: rgba(250, 204, 21, 0.2);
+            border-left-color: #facc15;
+            color: #fef08a;
+        }
+        @keyframes popIn {
+            0% { transform: scale(0.8); opacity: 0; }
+            100% { transform: scale(1); opacity: 1; }
+        }
+        .animate-pop {
+            animation: popIn 0.25s ease-out forwards;
+        }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-800 font-sans min-h-screen flex flex-col">
+
+    <!-- Cabeçalho Didático -->
+    <header class="bg-indigo-700 text-white shadow-md">
+        <div class="max-w-7xl mx-auto px-4 py-5 sm:px-6 lg:px-8 flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+            <div>
+                <div class="flex items-center gap-2 text-indigo-200 text-xs font-semibold uppercase tracking-wider mb-1">
+                    <span class="bg-indigo-800 px-2.5 py-0.5 rounded-full">Processamento de Linguagem Natural (PLN)</span>
+                    <span>•</span>
+                    <span>Aula Prática</span>
+                </div>
+                <h1 class="text-2xl sm:text-3xl font-extrabold tracking-tight">
+                    Etapa 3: O "Saco de Palavras" (Bag of Words)
+                </h1>
+                <p class="text-indigo-100 text-sm mt-1 max-w-2xl">
+                    Entenda como o Python transforma frases humanas em vetores de <strong>0s e 1s</strong> para treinar a rede neural de um chatbot.
+                </p>
+            </div>
+
+            <!-- Seletor de Modo: Explicação vs Desafio -->
+            <div class="flex bg-indigo-900/60 p-1 rounded-xl self-start md:self-center border border-indigo-500/30">
+                <button id="btnModeExplore" onclick="setMode('explore')" class="px-4 py-2 rounded-lg text-sm font-semibold transition-all bg-white text-indigo-800 shadow">
+                    🔍 Modo Explicação
+                </button>
+                <button id="btnModeChallenge" onclick="setMode('challenge')" class="px-4 py-2 rounded-lg text-sm font-semibold transition-all text-indigo-100 hover:text-white">
+                    🎯 Modo Desafio (Aluno)
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Conteúdo Principal -->
+    <main class="flex-grow max-w-7xl w-full mx-auto px-4 py-6 sm:px-6 lg:px-8 space-y-6">
+
+        <!-- Banner de Contexto / Dica Rápida -->
+        <div id="modeBanner" class="bg-blue-50 border border-blue-200 rounded-2xl p-4 flex items-start gap-3 shadow-sm">
+            <div class="bg-blue-600 text-white rounded-lg p-2 mt-0.5 shrink-0">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
+            </div>
+            <div class="text-sm text-blue-900">
+                <p class="font-bold text-base mb-0.5" id="bannerTitle">Como usar este painel na aula:</p>
+                <p id="bannerText">
+                    1. Escolha uma frase abaixo. 2. Veja como ela é limpa e reduzida a radicais. 3. <strong>Arraste as etiquetas</strong> do "Saco de Palavras" para o cartão-resposta, <strong>clique nas caixinhas</strong> para marcar 1 ou 0, ou clique em <strong>"Simular Python"</strong> para ver o código trabalhando!
+                </p>
+            </div>
+        </div>
+
+        <!-- SEÇÃO 1: Seleção da Frase de Treinamento e Pré-processamento -->
+        <section class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 sm:p-6">
+            <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-5 border-b border-slate-100">
+                <div>
+                    <span class="text-xs font-bold uppercase tracking-wider text-indigo-600">Passo 1 • Entrada de Dados</span>
+                    <h2 class="text-lg font-bold text-slate-800">Escolha uma frase do <code class="text-sm bg-slate-100 px-1.5 py-0.5 rounded text-pink-600">word_tags_list</code></h2>
+                </div>
+
+                <!-- Botões de Frases Pré-definidas -->
+                <div class="flex flex-wrap gap-2" id="presetButtons">
+                    <!-- Gerado via JS -->
+                </div>
+            </div>
+
+            <!-- Input personalizado + Pipeline Visual da Frase -->
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 pt-5 items-center">
+                <!-- Frase Original / Input -->
+                <div class="lg:col-span-5 space-y-2">
+                    <label for="customPhraseInput" class="block text-xs font-semibold uppercase text-slate-500">
+                        Ou digite uma frase curta para testar:
+                    </label>
+                    <div class="flex gap-2">
+                        <input type="text" id="customPhraseInput" placeholder="Ex: Bom dia, preciso de ajuda!" 
+                            class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500"
+                            onkeyup="if(event.key === 'Enter') applyCustomPhrase()">
+                        <button onclick="applyCustomPhrase()" class="bg-slate-800 hover:bg-slate-900 text-white px-4 py-2.5 rounded-xl text-sm font-semibold transition shrink-0">
+                            Processar
+                        </button>
+                    </div>
+                    <div class="flex items-center gap-2 text-xs text-slate-500 pt-1">
+                        <span>Categoria real no JSON (<code class="text-pink-600">tag</code>):</span>
+                        <span id="currentTagBadge" class="font-bold px-2.5 py-0.5 rounded-full bg-purple-100 text-purple-800">saudacao</span>
+                    </div>
+                </div>
+
+                <!-- Seta de Transformação -->
+                <div class="lg:col-span-1 flex justify-center">
+                    <div class="bg-slate-100 text-slate-400 rounded-full p-2 rotate-90 lg:rotate-0">
+                        <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14 5l7 7m0 0l-7 7m7-7H3"></path></svg>
+                    </div>
+                </div>
+
+                <!-- Saco de Palavras (Tokens tratados prontos para arrastar) -->
+                <div class="lg:col-span-6 bg-amber-50/70 border-2 border-dashed border-amber-300 rounded-2xl p-4">
+                    <div class="flex items-center justify-between mb-2">
+                        <span class="text-xs font-bold uppercase tracking-wider text-amber-800 flex items-center gap-1.5">
+                            🎒 Saco de Palavras da Frase (<code class="font-mono lowercase">pattern_words</code>)
+                        </span>
+                        <span class="text-[11px] text-amber-700 font-medium">Arraste ou clique nas palavras ↓</span>
+                    </div>
+                    <div id="tokenBagContainer" class="flex flex-wrap gap-2 min-h-[44px] items-center">
+                        <!-- Badges gerados via JS -->
+                    </div>
+                    <p class="text-[11px] text-slate-500 mt-2">
+                        * Pontuações (<code class="text-slate-700">? ! , .</code>) foram ignoradas e as palavras foram reduzidas ao radical (<code class="text-slate-700">stem</code>) em minúsculas.
+                    </p>
+                </div>
+            </div>
+        </section>
+
+        <!-- GRID PRINCIPAL: Cartão-Resposta Interativo (Esquerda) + Código Python Ao Vivo (Direita) -->
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+
+            <!-- COLUNA ESQUERDA (7 colunas): Vocabulário Mestre & Cartão-Resposta -->
+            <div class="lg:col-span-7 space-y-6">
+
+                <!-- Bloco A: O Cartão-Resposta do Vocabulário (bag_of_words) -->
+                <section class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 sm:p-6">
+                    <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+                        <div>
+                            <span class="text-xs font-bold uppercase tracking-wider text-emerald-600">Passo 2 • Vetor de Entrada (X)</span>
+                            <h2 class="text-lg font-bold text-slate-800">
+                                Vocabulário Mestre (<code class="text-sm bg-slate-100 px-1.5 py-0.5 rounded text-indigo-600">stem_words</code>) → <code class="text-sm bg-slate-100 px-1.5 py-0.5 rounded text-emerald-700">bag_of_words</code>
+                            </h2>
+                            <p class="text-xs text-slate-500 mt-0.5">
+                                Ordem alfabética fixa (Etapa 2). Marque <strong>1</strong> se a palavra estiver no saco acima, ou <strong>0</strong> se não estiver.
+                            </p>
+                        </div>
+
+                        <!-- Botões de Ação -->
+                        <div class="flex items-center gap-2">
+                            <button onclick="clearBoard()" class="px-3 py-2 rounded-xl border border-slate-300 hover:bg-slate-100 text-slate-700 text-xs font-semibold transition">
+                                Limpar Tudo
+                            </button>
+                            <button id="btnSimulate" onclick="simulatePythonLoop()" class="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold shadow-sm transition flex items-center gap-1.5">
+                                <span>▶ Simular Python</span>
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Grade de Colunas do Vocabulário (Cartão-Resposta) -->
+                    <div id="vocabGrid" class="grid grid-cols-3 sm:grid-cols-5 gap-2.5 my-4">
+                        <!-- Cards de cada palavra do stem_words gerados via JS -->
+                    </div>
+
+                    <!-- Visualização do Vetor Resultante bag_of_words -->
+                    <div class="bg-slate-900 text-slate-100 rounded-xl p-3.5 mt-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                        <div class="text-xs font-mono text-slate-400">
+                            bag_of_words =
+                        </div>
+                        <div id="bagVectorDisplay" class="font-mono text-sm sm:text-base font-bold tracking-wider text-emerald-400 break-all">
+                            [0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+                        </div>
+                    </div>
+                </section>
+
+                <!-- Bloco B: Vetor da Categoria / Gabarito (labels_encoding) -->
+                <section class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 sm:p-6">
+                    <div class="mb-4">
+                        <span class="text-xs font-bold uppercase tracking-wider text-purple-600">Passo 3 • Vetor de Saída / Gabarito (Y)</span>
+                        <h2 class="text-lg font-bold text-slate-800">
+                            Categorias (<code class="text-sm bg-slate-100 px-1.5 py-0.5 rounded text-purple-700">classes</code>) → <code class="text-sm bg-slate-100 px-1.5 py-0.5 rounded text-purple-700">labels_encoding</code>
+                        </h2>
+                        <p class="text-xs text-slate-500 mt-0.5">
+                            Marque com <strong>1</strong> apenas a categoria correta desta frase (técnica chamada de <em>One-Hot Encoding</em>).
+                        </p>
+                    </div>
+
+                    <!-- Botões de Seleção de Categoria -->
+                    <div id="classesGrid" class="grid grid-cols-1 sm:grid-cols-3 gap-3 my-3">
+                        <!-- Gerado via JS -->
+                    </div>
+
+                    <!-- Visualização do Vetor Resultante labels_encoding -->
+                    <div class="bg-slate-900 text-slate-100 rounded-xl p-3.5 mt-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                        <div class="text-xs font-mono text-slate-400">
+                            labels_encoding =
+                        </div>
+                        <div id="labelVectorDisplay" class="font-mono text-sm sm:text-base font-bold tracking-wider text-purple-400">
+                            [0, 0, 0]
+                        </div>
+                    </div>
+                </section>
+
+                <!-- Painel de Verificação (Destaque no Modo Desafio, mas útil sempre) -->
+                <div id="feedbackCard" class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 flex flex-col sm:flex-row items-center justify-between gap-4">
+                    <div id="feedbackMessage" class="text-sm text-slate-600">
+                        Marque as caixas acima e clique em <strong>Verificar Resposta</strong> para conferir se o vetor está pronto para a rede neural!
+                    </div>
+                    <button onclick="checkUserAnswer()" class="w-full sm:w-auto px-5 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm shadow-sm transition shrink-0">
+                        ✔ Verificar Resposta
+                    </button>
+                </div>
+
+            </div>
+
+            <!-- COLUNA DIREITA (5 colunas): Código Python Sincronizado & Saída para Rede Neural -->
+            <div class="lg:col-span-5 space-y-6">
+
+                <!-- Inspetor de Código Python -->
+                <section class="bg-slate-900 text-slate-200 rounded-2xl shadow-lg overflow-hidden border border-slate-800">
+                    <div class="bg-slate-800/90 px-4 py-3 flex items-center justify-between border-b border-slate-700">
+                        <div class="flex items-center gap-2">
+                            <span class="w-3 h-3 rounded-full bg-rose-500"></span>
+                            <span class="w-3 h-3 rounded-full bg-amber-400"></span>
+                            <span class="w-3 h-3 rounded-full bg-emerald-500"></span>
+                            <span class="ml-2 text-xs font-mono text-slate-300 font-semibold">etapa3_bag_of_words.py</span>
+                        </div>
+                        <span id="simStatusBadge" class="text-[11px] font-mono px-2 py-0.5 rounded bg-slate-700 text-slate-300">
+                            Pronto
+                        </span>
+                    </div>
+
+                    <!-- Linhas de Código da Etapa 3 -->
+                    <div class="p-4 font-mono text-xs sm:text-[13px] leading-relaxed overflow-x-auto space-y-1">
+                        <div id="line-1" class="code-line px-2 py-0.5 rounded text-slate-400"># Para cada exemplo de treinamento:</div>
+                        <div id="line-2" class="code-line px-2 py-0.5 rounded"><span class="text-pink-400">bag_of_words</span> = []</div>
+                        <div id="line-3" class="code-line px-2 py-0.5 rounded text-slate-400"># Compara com cada palavra do vocabulário:</div>
+                        <div id="line-4" class="code-line px-2 py-0.5 rounded"><span class="text-purple-400">for</span> word <span class="text-purple-400">in</span> stem_words:</div>
+                        <div id="line-5" class="code-line px-2 py-0.5 rounded pl-6"><span class="text-purple-400">if</span> word <span class="text-purple-400">in</span> pattern_words:</div>
+                        <div id="line-6" class="code-line px-2 py-0.5 rounded pl-10 text-emerald-400">bag_of_words.append(<span class="text-amber-300 font-bold">1</span>)</div>
+                        <div id="line-7" class="code-line px-2 py-0.5 rounded pl-6"><span class="text-purple-400">else</span>:</div>
+                        <div id="line-8" class="code-line px-2 py-0.5 rounded pl-10 text-slate-400">bag_of_words.append(<span class="text-amber-300 font-bold">0</span>)</div>
+                        <div class="h-2"></div>
+                        <div id="line-9" class="code-line px-2 py-0.5 rounded text-slate-400"># Marca 1 na categoria correta:</div>
+                        <div id="line-10" class="code-line px-2 py-0.5 rounded">labels_encoding = [<span class="text-amber-300">0</span>] * <span class="text-sky-300">len</span>(classes)</div>
+                        <div id="line-11" class="code-line px-2 py-0.5 rounded">tag_index = classes.index(tag)</div>
+                        <div id="line-12" class="code-line px-2 py-0.5 rounded text-purple-300">labels_encoding[tag_index] = <span class="text-amber-300 font-bold">1</span></div>
+                        <div class="h-2"></div>
+                        <div id="line-13" class="code-line px-2 py-0.5 rounded text-sky-300">training_data.append([bag_of_words, labels_encoding])</div>
+                    </div>
+
+                    <!-- Log da Simulação em Tempo Real -->
+                    <div class="bg-slate-950 px-4 py-3 border-t border-slate-800">
+                        <div class="text-[11px] uppercase tracking-wider text-slate-500 font-bold mb-1">Console do Professor (Passo Atual):</div>
+                        <p id="simConsoleText" class="font-mono text-xs text-amber-300 min-h-[36px]">
+                            Clique em "Simular Python" para assistir ao loop percorrendo o vocabulário palavra por palavra.
+                        </p>
+                    </div>
+                </section>
+
+                <!-- Resumo Didático: O que vai para a Etapa 4? -->
+                <section class="bg-indigo-50 border border-indigo-200 rounded-2xl p-5 space-y-3">
+                    <h3 class="font-bold text-indigo-950 text-sm flex items-center gap-2">
+                        🧠 Por que fazemos isso? (Conexão com a Etapa 4)
+                    </h3>
+                    <p class="text-xs text-indigo-900 leading-relaxed">
+                        A Inteligência Artificial não entende letras, apenas <strong>listas de números de tamanho fixo</strong>. Ao final da Etapa 3, cada frase vira um par matemático guardado em <code class="bg-white px-1.5 py-0.5 rounded text-indigo-700 font-semibold">training_data</code>:
+                    </p>
+                    <div class="bg-white rounded-xl p-3 border border-indigo-100 font-mono text-xs space-y-1.5">
+                        <div>
+                            <span class="text-emerald-700 font-bold">train_x (Entrada):</span> 
+                            <span id="summaryX" class="text-slate-700">[0, 0, 0, 0, 0, 0, 0, 0, 0, 0]</span>
+                        </div>
+                        <div>
+                            <span class="text-purple-700 font-bold">train_y (Resposta):</span> 
+                            <span id="summaryY" class="text-slate-700">[0, 0, 0]</span>
+                        </div>
+                    </div>
+                    <p class="text-[11px] text-indigo-700">
+                        💡 <strong>Dica:</strong> Note que a ordem das palavras na frase não importa aqui (por isso <em>"Saco de Palavras"</em>). Se você escrever <em>"Dia bom!"</em> ou <em>"Bom dia!"</em>, o vetor <code class="font-mono">bag_of_words</code> será idêntico!
+                    </p>
+                </section>
+
+            </div>
+        </div>
+    </main>
+
+    <script>
+        /**
+         * DADOS DO LABORATÓRIO DE PLN
+         * Vocabulário mestre fixo e ordenado alfabeticamente (simulando o resultado das Etapas 1 e 2)
+         */
+        const STEM_WORDS = ['adeu', 'ajud', 'bem', 'bom', 'dia', 'logo', 'oi', 'precis', 'quer', 'tudo'];
+        const CLASSES = ['despedida', 'saudacao', 'suporte'];
+        const IGNORE_WORDS = ['?', '!', ',', '.', "'s", "'m", ';', ':'];
+
+        // Exemplos prontos para a aula
+        const PRESET_EXAMPLES = [
+            { id: 0, text: "Bom dia!", tag: "saudacao" },
+            { id: 1, text: "Oi, tudo bem?", tag: "saudacao" },
+            { id: 2, text: "Preciso de ajuda", tag: "suporte" },
+            { id: 3, text: "Até logo, adeus!", tag: "despedida" }
+        ];
+
+        // Estado atual da aplicação
+        let state = {
+            mode: 'explore', // 'explore' ou 'challenge'
+            currentText: PRESET_EXAMPLES[0].text,
+            currentTag: PRESET_EXAMPLES[0].tag,
+            patternStems: [], // tokens da frase atual após stemming
+            userBag: new Array(STEM_WORDS.length).fill(0),
+            userLabels: new Array(CLASSES.length).fill(0),
+            isSimulating: false,
+            simTimer: null
+        };
+
+        /**
+         * Simula um Stemmer didático em Português alinhado ao vocabulário da aula
+         */
+        function simpleStem(word) {
+            let w = word.toLowerCase().trim();
+            // Mapeamento didático para garantir que palavras comuns caiam nos radicais do vocabulário
+            const stemMap = {
+                'adeus': 'adeu',
+                'ajuda': 'ajud',
+                'ajudar': 'ajud',
+                'ajude': 'ajud',
+                'bem': 'bem',
+                'bom': 'bom',
+                'bons': 'bom',
+                'dia': 'dia',
+                'dias': 'dia',
+                'logo': 'logo',
+                'oi': 'oi',
+                'olá': 'oi',
+                'ola': 'oi',
+                'preciso': 'precis',
+                'precisa': 'precis',
+                'precisar': 'precis',
+                'quero': 'quer',
+                'querer': 'quer',
+                'queria': 'quer',
+                'tudo': 'tudo'
+            };
+            if (stemMap[w]) return stemMap[w];
+            // Fallback: remove vogais finais simples para palavras extras digitadas pelo aluno
+            return w.length > 4 ? w.replace(/[aeiouáéíóú]$/, '') : w;
+        }
+
+        /**
+         * Tokeniza e aplica stemming na frase (equivalente à preparação da Etapa 1 e início da Etapa 3)
+         */
+        function processPhrase(text) {
+            // Separa pontuação e palavras
+            const rawTokens = text.match(/[\wÀ-ÿ]+|[?!.,;]/g) || [];
+            const validStems = [];
+            rawTokens.forEach(tok => {
+                if (!IGNORE_WORDS.includes(tok)) {
+                    validStems.push(simpleStem(tok));
+                }
+            });
+            return { rawTokens, validStems };
+        }
+
+        /**
+         * Infere uma categoria caso o usuário digite uma frase personalizada
+         */
+        function guessTagFromStems(stems) {
+            if (stems.some(s => ['adeu', 'logo'].includes(s))) return 'despedida';
+            if (stems.some(s => ['ajud', 'precis', 'quer'].includes(s))) return 'suporte';
+            return 'saudacao';
+        }
+
+        /**
+         * Inicializa a interface
+         */
+        function init() {
+            renderPresetButtons();
+            loadPhrase(PRESET_EXAMPLES[0].text, PRESET_EXAMPLES[0].tag);
+        }
+
+        /**
+         * Renderiza os botões de frases de exemplo
+         */
+        function renderPresetButtons() {
+            const container = document.getElementById('presetButtons');
+            container.innerHTML = PRESET_EXAMPLES.map((ex, idx) => `
+                <button onclick="selectPreset(${idx})" 
+                    id="preset-btn-${idx}"
+                    class="px-3.5 py-2 rounded-xl text-xs font-semibold border transition-all ${
+                        state.currentText === ex.text 
+                        ? 'bg-indigo-600 text-white border-indigo-600 shadow-sm' 
+                        : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-indigo-50 hover:border-indigo-300'
+                    }">
+                    "${ex.text}"
+                </button>
+            `).join('');
+        }
+
+        function selectPreset(index) {
+            stopSimulation();
+            const ex = PRESET_EXAMPLES[index];
+            document.getElementById('customPhraseInput').value = ex.text;
+            loadPhrase(ex.text, ex.tag);
+            renderPresetButtons();
+        }
+
+        function applyCustomPhrase() {
+            stopSimulation();
+            const input = document.getElementById('customPhraseInput').value.trim();
+            if (!input) return;
+            const { validStems } = processPhrase(input);
+            const inferredTag = guessTagFromStems(validStems);
+            loadPhrase(input, inferredTag);
+            renderPresetButtons();
+        }
+
+        /**
+         * Carrega uma nova frase no laboratório
+         */
+        function loadPhrase(text, tag) {
+            state.currentText = text;
+            state.currentTag = tag;
+            const { rawTokens, validStems } = processPhrase(text);
+            state.patternStems = validStems;
+
+            // Atualiza badge da tag
+            const tagBadge = document.getElementById('currentTagBadge');
+            tagBadge.textContent = tag;
+            if (state.mode === 'challenge') {
+                tagBadge.textContent = '??? (Descubra pela frase!)';
+                tagBadge.className = 'font-bold px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-800';
+            } else {
+                tagBadge.className = 'font-bold px-2.5 py-0.5 rounded-full bg-purple-100 text-purple-800';
+            }
+
+            // Renderiza o Saco de Palavras (tokens)
+            renderTokenBag(rawTokens);
+
+            // Zera o tabuleiro para o usuário preencher ou simular
+            clearBoard();
+        }
+
+        /**
+         * Renderiza as etiquetas arrastáveis no Saco de Palavras
+         */
+        function renderTokenBag(rawTokens) {
+            const container = document.getElementById('tokenBagContainer');
+            if (rawTokens.length === 0) {
+                container.innerHTML = `<span class="text-xs text-slate-400 italic">Nenhuma palavra válida encontrada.</span>`;
+                return;
+            }
+
+            container.innerHTML = rawTokens.map((tok, i) => {
+                const isIgnored = IGNORE_WORDS.includes(tok);
+                if (isIgnored) {
+                    return `
+                        <span title="Pontuação ignorada (ignore_words)" 
+                            class="px-2.5 py-1 rounded-lg bg-slate-200/70 text-slate-400 line-through font-mono text-xs">
+                            ${tok}
+                        </span>
+                    `;
+                }
+                const stemmed = simpleStem(tok);
+                const inVocab = STEM_WORDS.includes(stemmed);
+                return `
+                    <div draggable="true" 
+                        ondragstart="handleDragStart(event, '${stemmed}')"
+                        onclick="quickMatchStem('${stemmed}')"
+                        title="Arraste para o vocabulário ou clique para marcar '${stemmed}'"
+                        class="token-badge cursor-grab active:cursor-grabbing px-3 py-1.5 rounded-xl font-mono text-xs sm:text-sm font-bold shadow-sm border flex items-center gap-1.5 ${
+                            inVocab 
+                            ? 'bg-amber-400 hover:bg-amber-300 text-amber-950 border-amber-500' 
+                            : 'bg-rose-100 text-rose-800 border-rose-300'
+                        }">
+                        <span>${stemmed}</span>
+                        ${tok.toLowerCase() !== stemmed ? `<span class="text-[10px] font-normal opacity-75">(${tok})</span>` : ''}
+                    </div>
+                `;
+            }).join('');
+        }
+
+        /**
+         * Renderiza a grade do Vocabulário Mestre (stem_words)
+         */
+        function renderVocabGrid() {
+            const grid = document.getElementById('vocabGrid');
+            grid.innerHTML = STEM_WORDS.map((word, index) => {
+                const val = state.userBag[index];
+                const isChecked = val === 1;
+                return `
+                    <div id="vocab-cell-${index}"
+                        ondragover="handleDragOver(event, ${index})"
+                        ondragleave="handleDragLeave(${index})"
+                        ondrop="handleDrop(event, ${index}, '${word}')"
+                        onclick="toggleVocabIndex(${index})"
+                        class="cursor-pointer rounded-xl border-2 p-3 flex flex-col items-center justify-between transition-all select-none ${
+                            isChecked 
+                            ? 'bg-emerald-50 border-emerald-500 shadow-sm' 
+                            : 'bg-slate-50 border-slate-200 hover:border-indigo-300'
+                        }">
+                        <span class="text-[10px] font-mono text-slate-400 mb-1">índice [${index}]</span>
+                        <span class="font-mono font-bold text-sm sm:text-base ${isChecked ? 'text-emerald-900' : 'text-slate-700'}">
+                            '${word}'
+                        </span>
+                        
+                        <!-- Checkbox visual / Bolinha do Cartão-Resposta -->
+                        <div class="mt-2.5 flex items-center gap-1.5">
+                            <div class="w-7 h-7 rounded-lg flex items-center justify-center font-mono font-extrabold text-sm transition-colors ${
+                                isChecked 
+                                ? 'bg-emerald-600 text-white shadow-inner' 
+                                : 'bg-white border border-slate-300 text-slate-400'
+                            }">
+                                ${val}
+                            </div>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+
+            updateVectorsDisplay();
+        }
+
+        /**
+         * Renderiza os botões de Categoria (classes)
+         */
+        function renderClassesGrid() {
+            const grid = document.getElementById('classesGrid');
+            grid.innerHTML = CLASSES.map((cls, index) => {
+                const val = state.userLabels[index];
+                const isSelected = val === 1;
+                return `
+                    <button type="button" onclick="selectClassIndex(${index})"
+                        class="p-3.5 rounded-xl border-2 text-left transition-all flex items-center justify-between ${
+                            isSelected 
+                            ? 'bg-purple-50 border-purple-600 shadow-sm' 
+                            : 'bg-slate-50 border-slate-200 hover:border-purple-300'
+                        }">
+                        <div>
+                            <div class="text-[10px] font-mono text-slate-400">classes[${index}]</div>
+                            <div class="font-mono font-bold text-sm ${isSelected ? 'text-purple-900' : 'text-slate-700'}">
+                                '${cls}'
+                            </div>
+                        </div>
+                        <div class="w-8 h-8 rounded-lg flex items-center justify-center font-mono font-extrabold text-sm ${
+                            isSelected 
+                            ? 'bg-purple-600 text-white' 
+                            : 'bg-white border border-slate-300 text-slate-400'
+                        }">
+                            ${val}
+                        </div>
+                    </button>
+                `;
+            }).join('');
+
+            updateVectorsDisplay();
+        }
+
+        /**
+         * Atualiza os textos dos vetores na tela
+         */
+        function updateVectorsDisplay() {
+            const bagStr = `[${state.userBag.join(', ')}]`;
+            const labelStr = `[${state.userLabels.join(', ')}]`;
+
+            document.getElementById('bagVectorDisplay').textContent = bagStr;
+            document.getElementById('labelVectorDisplay').textContent = labelStr;
+            document.getElementById('summaryX').textContent = bagStr;
+            document.getElementById('summaryY').textContent = labelStr;
+        }
+
+        /**
+         * Interações de Clique e Drag & Drop
+         */
+        function toggleVocabIndex(index) {
+            if (state.isSimulating) return;
+            state.userBag[index] = state.userBag[index] === 1 ? 0 : 1;
+            renderVocabGrid();
+        }
+
+        function selectClassIndex(index) {
+            if (state.isSimulating) return;
+            // One-hot encoding: apenas uma categoria pode ser 1
+            state.userLabels = state.userLabels.map((_, i) => (i === index ? 1 : 0));
+            renderClassesGrid();
+        }
+
+        function quickMatchStem(stemmedWord) {
+            if (state.isSimulating) return;
+            const idx = STEM_WORDS.indexOf(stemmedWord);
+            if (idx !== -1) {
+                state.userBag[idx] = 1;
+                renderVocabGrid();
+                flashCell(idx);
+            } else {
+                showFeedback(`A palavra <strong>"${stemmedWord}"</strong> não existe no vocabulário mestre (<code>stem_words</code>), então ela é ignorada!`, 'warning');
+            }
+        }
+
+        function handleDragStart(event, stemmedWord) {
+            event.dataTransfer.setData('text/plain', stemmedWord);
+        }
+
+        function handleDragOver(event, index) {
+            event.preventDefault();
+            document.getElementById(`vocab-cell-${index}`).classList.add('drop-zone-active');
+        }
+
+        function handleDragLeave(index) {
+            document.getElementById(`vocab-cell-${index}`).classList.remove('drop-zone-active');
+        }
+
+        function handleDrop(event, index, targetWord) {
+            event.preventDefault();
+            handleDragLeave(index);
+            const draggedStem = event.dataTransfer.getData('text/plain');
+
+            if (draggedStem === targetWord) {
+                state.userBag[index] = 1;
+                renderVocabGrid();
+                flashCell(index);
+                showFeedback(`Perfeito! A palavra <strong>'${draggedStem}'</strong> corresponde à posição <code>[${index}]</code>. Marcado com <strong>1</strong>!`, 'success');
+            } else {
+                showFeedback(`Ops! Você arrastou <strong>'${draggedStem}'</strong> para a caixa da palavra <strong>'${targetWord}'</strong>. Procure a caixa igual!`, 'error');
+            }
+        }
+
+        function flashCell(index) {
+            const el = document.getElementById(`vocab-cell-${index}`);
+            if (!el) return;
+            el.classList.add('ring-4', 'ring-emerald-300');
+            setTimeout(() => el.classList.remove('ring-4', 'ring-emerald-300'), 400);
+        }
+
+        function clearBoard() {
+            stopSimulation();
+            state.userBag = new Array(STEM_WORDS.length).fill(0);
+            state.userLabels = new Array(CLASSES.length).fill(0);
+            renderVocabGrid();
+            renderClassesGrid();
+            highlightCodeLine(null);
+            document.getElementById('simConsoleText').textContent = 'Tabuleiro zerado. Preencha manualmente ou clique em "Simular Python".';
+            resetFeedback();
+        }
+
+        /**
+         * Simulação passo a passo do código Python da Etapa 3
+         */
+        function simulatePythonLoop() {
+            if (state.isSimulating) {
+                stopSimulation();
+                return;
+            }
+
+            clearBoard();
+            state.isSimulating = true;
+            const btn = document.getElementById('btnSimulate');
+            btn.innerHTML = '<span>⏹ Parar Simulação</span>';
+            btn.classList.replace('bg-indigo-600', 'bg-rose-600');
+            btn.classList.replace('hover:bg-indigo-700', 'hover:bg-rose-700');
+            document.getElementById('simStatusBadge').textContent = 'Executando...';
+            document.getElementById('simStatusBadge').className = 'text-[11px] font-mono px-2 py-0.5 rounded bg-amber-500/20 text-amber-300';
+
+            let step = 0;
+            const totalVocab = STEM_WORDS.length;
+
+            function nextStep() {
+                if (!state.isSimulating) return;
+
+                // Remove destaque visual anterior
+                document.querySelectorAll('[id^="vocab-cell-"]').forEach(el => el.classList.remove('scanning-cell'));
+
+                if (step < totalVocab) {
+                    const currentVocabWord = STEM_WORDS[step];
+                    const isPresent = state.patternStems.includes(currentVocabWord);
+                    const cell = document.getElementById(`vocab-cell-${step}`);
+                    if (cell) cell.classList.add('scanning-cell');
+
+                    highlightCodeLine(isPresent ? 6 : 8);
+                    state.userBag[step] = isPresent ? 1 : 0;
+                    renderVocabGrid();
+                    // Reaplica classe de scan após re-render
+                    document.getElementById(`vocab-cell-${step}`).classList.add('scanning-cell');
+
+                    document.getElementById('simConsoleText').innerHTML = isPresent
+                        ? `Comparando <strong>'${currentVocabWord}'</strong>: ESTÁ em ${JSON.stringify(state.patternStems)} → <span class="text-emerald-400 font-bold">append(1)</span>`
+                        : `Comparando <strong>'${currentVocabWord}'</strong>: não está na frase → <span class="text-slate-400">append(0)</span>`;
+
+                    step++;
+                    state.simTimer = setTimeout(nextStep, 650);
+                } else if (step === totalVocab) {
+                    // Passo final: marcar categoria (One-Hot Encoding)
+                    highlightCodeLine(12);
+                    const tagIdx = CLASSES.indexOf(state.currentTag);
+                    if (tagIdx !== -1) {
+                        state.userLabels[tagIdx] = 1;
+                        renderClassesGrid();
+                    }
+                    document.getElementById('simConsoleText').innerHTML = 
+                        `Categoria <strong>'${state.currentTag}'</strong> está no índice [${tagIdx}] → <span class="text-purple-400 font-bold">labels_encoding[${tagIdx}] = 1</span>`;
+                    step++;
+                    state.simTimer = setTimeout(nextStep, 800);
+                } else {
+                    // Fim da simulação
+                    highlightCodeLine(13);
+                    document.getElementById('simConsoleText').innerHTML = 
+                        `✅ Concluído! Par <code>[bag_of_words, labels_encoding]</code> adicionado ao <code>training_data</code>.`;
+                    stopSimulation(false);
+                    showFeedback('Simulação concluída! Veja como o código Python preencheu automaticamente os 0s e 1s.', 'success');
+                }
+            }
+
+            nextStep();
+        }
+
+        function stopSimulation(resetText = true) {
+            state.isSimulating = false;
+            if (state.simTimer) clearTimeout(state.simTimer);
+            document.querySelectorAll('[id^="vocab-cell-"]').forEach(el => el.classList.remove('scanning-cell'));
+
+            const btn = document.getElementById('btnSimulate');
+            btn.innerHTML = '<span>▶ Simular Python</span>';
+            btn.classList.replace('bg-rose-600', 'bg-indigo-600');
+            btn.classList.replace('hover:bg-rose-700', 'hover:bg-indigo-700');
+            document.getElementById('simStatusBadge').textContent = 'Pronto';
+            document.getElementById('simStatusBadge').className = 'text-[11px] font-mono px-2 py-0.5 rounded bg-slate-700 text-slate-300';
+            if (resetText) highlightCodeLine(null);
+        }
+
+        function highlightCodeLine(lineNumber) {
+            document.querySelectorAll('.code-line').forEach(el => el.classList.remove('code-line-active'));
+            if (lineNumber) {
+                const target = document.getElementById(`line-${lineNumber}`);
+                if (target) target.classList.add('code-line-active');
+            }
+        }
+
+        /**
+         * Verifica a resposta montada pelo aluno
+         */
+        function checkUserAnswer() {
+            const expectedBag = STEM_WORDS.map(w => (state.patternStems.includes(w) ? 1 : 0));
+            const expectedLabels = CLASSES.map(c => (c === state.currentTag ? 1 : 0));
+
+            const isBagCorrect = JSON.stringify(state.userBag) === JSON.stringify(expectedBag);
+            const isLabelCorrect = JSON.stringify(state.userLabels) === JSON.stringify(expectedLabels);
+
+            if (isBagCorrect && isLabelCorrect) {
+                showFeedback(
+                    `🎉 <strong>Excelente! Resposta 100% correta!</strong> Você montou o vetor de entrada e o gabarito da categoria <code>'${state.currentTag}'</code> perfeitamente.`,
+                    'success'
+                );
+            } else {
+                let tips = [];
+                if (!isBagCorrect) {
+                    tips.push(`Confira o <strong>bag_of_words</strong>: apenas as palavras presentes no saco amarelo devem estar marcadas com <strong>1</strong>.`);
+                }
+                if (!isLabelCorrect) {
+                    tips.push(`Confira a <strong>categoria</strong>: selecione qual intenção melhor representa a frase <em>"${state.currentText}"</em>.`);
+                }
+                showFeedback(`⚠️ <strong>Quase lá!</strong> ${tips.join(' ')}`, 'error');
+            }
+        }
+
+        /**
+         * Alterna entre Modo Explicação (Professor) e Modo Desafio (Aluno)
+         */
+        function setMode(newMode) {
+            state.mode = newMode;
+            const btnExplore = document.getElementById('btnModeExplore');
+            const btnChallenge = document.getElementById('btnModeChallenge');
+            const banner = document.getElementById('modeBanner');
+            const bannerTitle = document.getElementById('bannerTitle');
+            const bannerText = document.getElementById('bannerText');
+
+            if (newMode === 'explore') {
+                btnExplore.className = 'px-4 py-2 rounded-lg text-sm font-semibold transition-all bg-white text-indigo-800 shadow';
+                btnChallenge.className = 'px-4 py-2 rounded-lg text-sm font-semibold transition-all text-indigo-100 hover:text-white';
+                banner.className = 'bg-blue-50 border border-blue-200 rounded-2xl p-4 flex items-start gap-3 shadow-sm';
+                bannerTitle.textContent = 'Modo Explicação (Professor):';
+                bannerText.innerHTML = '1. Escolha uma frase abaixo. 2. Veja como ela é reduzida a radicais. 3. <strong>Arraste as etiquetas</strong> para o cartão-resposta, <strong>clique nas caixinhas</strong> para marcar 1 ou 0, ou clique em <strong>"Simular Python"</strong>!';
+            } else {
+                btnChallenge.className = 'px-4 py-2 rounded-lg text-sm font-semibold transition-all bg-amber-400 text-amber-950 shadow';
+                btnExplore.className = 'px-4 py-2 rounded-lg text-sm font-semibold transition-all text-indigo-100 hover:text-white';
+                banner.className = 'bg-amber-50 border border-amber-300 rounded-2xl p-4 flex items-start gap-3 shadow-sm';
+                bannerTitle.textContent = 'Modo Desafio (Hora do Aluno!):';
+                bannerText.innerHTML = 'A categoria foi ocultada! Leia a frase escolhida, marque <strong>1</strong> nas palavras correspondentes do vocabulário, escolha a <strong>categoria correta</strong> e clique em <strong>"Verificar Resposta"</strong>.';
+            }
+
+            loadPhrase(state.currentText, state.currentTag);
+        }
+
+        function showFeedback(htmlMsg, type) {
+            const card = document.getElementById('feedbackCard');
+            const msg = document.getElementById('feedbackMessage');
+            msg.innerHTML = htmlMsg;
+
+            card.className = 'rounded-2xl shadow-sm border p-5 flex flex-col sm:flex-row items-center justify-between gap-4 animate-pop ';
+            if (type === 'success') {
+                card.className += 'bg-emerald-50 border-emerald-300 text-emerald-900';
+            } else if (type === 'error') {
+                card.className += 'bg-rose-50 border-rose-300 text-rose-900';
+            } else {
+                card.className += 'bg-amber-50 border-amber-300 text-amber-900';
+            }
+        }
+
+        function resetFeedback() {
+            const card = document.getElementById('feedbackCard');
+            const msg = document.getElementById('feedbackMessage');
+            card.className = 'bg-white rounded-2xl shadow-sm border border-slate-200 p-5 flex flex-col sm:flex-row items-center justify-between gap-4';
+            msg.innerHTML = 'Marque as caixas acima e clique em <strong>Verificar Resposta</strong> para conferir se o vetor está pronto para a rede neural!';
+        }
+
+        // Inicializa o app ao carregar a página
+        window.onload = init;
+    </script>
+</body>
+</html>

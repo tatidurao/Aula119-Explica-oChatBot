@@ -1,0 +1,1802 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Laboratório Interativo de PLN: Etapas 1 e 2 (Tokenização e Vocabulário)</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Fira+Code:wght@400;500;600&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg-page: #f1f5f9;
+            --bg-card: #ffffff;
+            --bg-subtle: #f8fafc;
+            --border-color: #e2e8f0;
+            --text-main: #0f172a;
+            --text-muted: #475569;
+            --text-light: #94a3b8;
+            --primary: #0f766e;       /* Teal profundo */
+            --primary-hover: #115e59;
+            --primary-soft: #ccfbf1;
+            --accent: #d97706;        /* Âmbar */
+            --accent-soft: #fef3c7;
+            --purple: #6d28d9;
+            --purple-soft: #ede9fe;
+            --danger: #dc2626;
+            --danger-soft: #fee2e2;
+            --success: #059669;
+            --success-soft: #d1fae5;
+            --code-bg: #0f172a;
+            --radius-lg: 16px;
+            --radius-md: 10px;
+            --shadow-sm: 0 1px 3px rgba(15, 23, 42, 0.08);
+            --shadow-md: 0 4px 12px rgba(15, 23, 42, 0.08);
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+            background-color: var(--bg-page);
+            color: var(--text-main);
+            line-height: 1.5;
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+        }
+
+        code, pre, .mono {
+            font-family: 'Fira Code', monospace;
+        }
+
+        /* Header */
+        header {
+            background: linear-gradient(135deg, #0f766e 0%, #115e59 100%);
+            color: white;
+            padding: 1.25rem 1.5rem;
+            box-shadow: var(--shadow-md);
+        }
+
+        .header-container {
+            max-width: 1360px;
+            margin: 0 auto;
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: space-between;
+            gap: 1rem;
+        }
+
+        .badge-top {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.5rem;
+            background: rgba(255, 255, 255, 0.15);
+            padding: 0.25rem 0.75rem;
+            border-radius: 999px;
+            font-size: 0.75rem;
+            font-weight: 700;
+            letter-spacing: 0.04em;
+            text-transform: uppercase;
+            margin-bottom: 0.35rem;
+        }
+
+        header h1 {
+            font-size: 1.5rem;
+            font-weight: 800;
+            letter-spacing: -0.02em;
+        }
+
+        header p {
+            font-size: 0.875rem;
+            color: #ccfbf1;
+            max-width: 680px;
+            margin-top: 0.2rem;
+        }
+
+        /* Mode Switcher */
+        .mode-switch {
+            display: flex;
+            background: rgba(0, 0, 0, 0.25);
+            padding: 0.3rem;
+            border-radius: 12px;
+            border: 1px solid rgba(255, 255, 255, 0.15);
+        }
+
+        .mode-btn {
+            border: none;
+            background: transparent;
+            color: #e2e8f0;
+            font-family: inherit;
+            font-size: 0.85rem;
+            font-weight: 600;
+            padding: 0.55rem 1rem;
+            border-radius: 9px;
+            cursor: pointer;
+            transition: all 0.2s ease;
+        }
+
+        .mode-btn.active {
+            background: #ffffff;
+            color: #0f766e;
+            box-shadow: 0 2px 6px rgba(0,0,0,0.15);
+        }
+
+        .mode-btn.challenge-active {
+            background: #f59e0b;
+            color: #451a03;
+            box-shadow: 0 2px 6px rgba(0,0,0,0.2);
+        }
+
+        /* Main Layout */
+        main {
+            max-width: 1360px;
+            width: 100%;
+            margin: 0 auto;
+            padding: 1.5rem;
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            gap: 1.25rem;
+        }
+
+        /* Banner Didático */
+        .guide-banner {
+            background: #ffffff;
+            border-left: 5px solid var(--primary);
+            border-radius: var(--radius-md);
+            padding: 1rem 1.25rem;
+            box-shadow: var(--shadow-sm);
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: space-between;
+            gap: 1rem;
+        }
+
+        .guide-banner.challenge-mode {
+            border-left-color: #d97706;
+            background: #fffbeb;
+        }
+
+        .guide-text h2 {
+            font-size: 0.95rem;
+            font-weight: 700;
+            color: var(--text-main);
+            margin-bottom: 0.2rem;
+        }
+
+        .guide-text p {
+            font-size: 0.85rem;
+            color: var(--text-muted);
+        }
+
+        .score-pill {
+            background: #fef3c7;
+            border: 1px solid #fcd34d;
+            color: #92400e;
+            font-weight: 700;
+            font-size: 0.85rem;
+            padding: 0.45rem 0.9rem;
+            border-radius: 999px;
+            display: none;
+        }
+
+        /* Grid Principal: Fluxo à Esquerda + Python à Direita */
+        .workspace-grid {
+            display: grid;
+            grid-template-columns: 1.45fr 1fr;
+            gap: 1.25rem;
+            align-items: start;
+        }
+
+        @media (max-width: 1024px) {
+            .workspace-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        .pipeline-column {
+            display: flex;
+            flex-direction: column;
+            gap: 1.25rem;
+        }
+
+        .sticky-sidebar {
+            position: sticky;
+            top: 1rem;
+            display: flex;
+            flex-direction: column;
+            gap: 1.25rem;
+        }
+
+        @media (max-width: 1024px) {
+            .sticky-sidebar {
+                position: static;
+            }
+        }
+
+        /* Cards */
+        .card {
+            background: var(--bg-card);
+            border: 1px solid var(--border-color);
+            border-radius: var(--radius-lg);
+            padding: 1.25rem 1.5rem;
+            box-shadow: var(--shadow-sm);
+            transition: border-color 0.25s ease, box-shadow 0.25s ease;
+        }
+
+        .card.step-highlight {
+            border-color: var(--primary);
+            box-shadow: 0 0 0 3px rgba(15, 118, 110, 0.12);
+        }
+
+        .card-header {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: flex-start;
+            justify-content: space-between;
+            gap: 0.75rem;
+            margin-bottom: 1rem;
+            padding-bottom: 0.75rem;
+            border-bottom: 1px solid var(--border-color);
+        }
+
+        .step-tag {
+            display: inline-block;
+            font-size: 0.7rem;
+            font-weight: 800;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            padding: 0.2rem 0.6rem;
+            border-radius: 6px;
+            margin-bottom: 0.3rem;
+        }
+
+        .step-tag.teal { background: var(--primary-soft); color: #0f766e; }
+        .step-tag.amber { background: var(--accent-soft); color: #b45309; }
+        .step-tag.purple { background: var(--purple-soft); color: #5b21b6; }
+        .step-tag.green { background: var(--success-soft); color: #065f46; }
+
+        .card-title {
+            font-size: 1.05rem;
+            font-weight: 700;
+            color: var(--text-main);
+        }
+
+        .card-subtitle {
+            font-size: 0.8rem;
+            color: var(--text-muted);
+            margin-top: 0.15rem;
+        }
+
+        /* Botões */
+        .btn {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 0.4rem;
+            font-family: inherit;
+            font-size: 0.8rem;
+            font-weight: 600;
+            padding: 0.5rem 0.9rem;
+            border-radius: 9px;
+            border: 1px solid transparent;
+            cursor: pointer;
+            transition: all 0.15s ease;
+            user-select: none;
+        }
+
+        .btn:disabled {
+            opacity: 0.45;
+            cursor: not-allowed;
+        }
+
+        .btn-primary {
+            background: var(--primary);
+            color: white;
+        }
+        .btn-primary:hover:not(:disabled) { background: var(--primary-hover); }
+
+        .btn-amber {
+            background: #d97706;
+            color: white;
+        }
+        .btn-amber:hover:not(:disabled) { background: #b45309; }
+
+        .btn-purple {
+            background: #6d28d9;
+            color: white;
+        }
+        .btn-purple:hover:not(:disabled) { background: #5b21b6; }
+
+        .btn-outline {
+            background: white;
+            border-color: #cbd5e1;
+            color: var(--text-main);
+        }
+        .btn-outline:hover:not(:disabled) { background: #f1f5f9; }
+
+        .btn-sm {
+            padding: 0.35rem 0.65rem;
+            font-size: 0.75rem;
+        }
+
+        /* Seção intents.json */
+        .scenario-tabs {
+            display: flex;
+            gap: 0.4rem;
+            flex-wrap: wrap;
+        }
+
+        .intent-groups {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+            gap: 0.85rem;
+            margin-bottom: 0.9rem;
+        }
+
+        .intent-box {
+            background: var(--bg-subtle);
+            border: 1px solid var(--border-color);
+            border-radius: var(--radius-md);
+            padding: 0.85rem;
+        }
+
+        .intent-tag-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: 0.5rem;
+        }
+
+        .tag-pill {
+            background: var(--purple-soft);
+            color: #5b21b6;
+            font-family: 'Fira Code', monospace;
+            font-size: 0.75rem;
+            font-weight: 700;
+            padding: 0.15rem 0.55rem;
+            border-radius: 6px;
+        }
+
+        .pattern-item {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 0.5rem;
+            background: white;
+            border: 1px solid #e2e8f0;
+            padding: 0.45rem 0.65rem;
+            border-radius: 8px;
+            margin-bottom: 0.4rem;
+            font-size: 0.82rem;
+            cursor: pointer;
+            transition: all 0.15s ease;
+        }
+
+        .pattern-item:hover {
+            border-color: var(--primary);
+            transform: translateX(2px);
+        }
+
+        .pattern-item.tokenized {
+            background: #f0fdfa;
+            border-color: #5eead4;
+        }
+
+        .pattern-status {
+            font-size: 0.7rem;
+            font-weight: 700;
+            padding: 0.1rem 0.45rem;
+            border-radius: 4px;
+        }
+
+        .status-pending { background: #f1f5f9; color: #64748b; }
+        .status-done { background: #ccfbf1; color: #0f766e; }
+
+        .add-phrase-bar {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 0.5rem;
+            background: #f8fafc;
+            padding: 0.65rem;
+            border-radius: var(--radius-md);
+            border: 1px dashed #cbd5e1;
+        }
+
+        .add-phrase-bar input, .add-phrase-bar select {
+            font-family: inherit;
+            font-size: 0.82rem;
+            padding: 0.45rem 0.7rem;
+            border: 1px solid #cbd5e1;
+            border-radius: 8px;
+            background: white;
+        }
+
+        .add-phrase-bar input {
+            flex: 1;
+            min-width: 180px;
+        }
+
+        /* Etapa 1: Tokens e Listas */
+        .token-stream {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 0.4rem;
+            min-height: 46px;
+            padding: 0.75rem;
+            background: var(--bg-subtle);
+            border: 1px solid var(--border-color);
+            border-radius: var(--radius-md);
+            align-items: center;
+        }
+
+        .token-chip {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.3rem;
+            font-family: 'Fira Code', monospace;
+            font-size: 0.8rem;
+            font-weight: 600;
+            padding: 0.3rem 0.6rem;
+            border-radius: 7px;
+            background: white;
+            border: 1.5px solid #cbd5e1;
+            color: var(--text-main);
+            animation: popIn 0.22s ease-out;
+            transition: all 0.15s ease;
+        }
+
+        .token-chip.punct {
+            background: #fef2f2;
+            border-color: #fca5a5;
+            color: #b91c1c;
+        }
+
+        .token-chip.upper {
+            background: #fffbeb;
+            border-color: #fcd34d;
+            color: #92400e;
+        }
+
+        .token-chip.stemmed {
+            background: #ecfdf5;
+            border-color: #6ee7b7;
+            color: #065f46;
+        }
+
+        .token-chip.duplicate {
+            background: #fef3c7;
+            border-color: #f59e0b;
+            color: #92400e;
+            box-shadow: 0 0 0 2px rgba(245, 158, 11, 0.25);
+        }
+
+        .token-chip.clickable {
+            cursor: pointer;
+        }
+
+        .token-chip.clickable:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 3px 8px rgba(0,0,0,0.1);
+        }
+
+        .dual-lists {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 0.75rem;
+            margin-top: 0.85rem;
+        }
+
+        @media (max-width: 640px) {
+            .dual-lists { grid-template-columns: 1fr; }
+        }
+
+        .mini-box {
+            background: #f8fafc;
+            border: 1px solid #e2e8f0;
+            border-radius: 9px;
+            padding: 0.65rem 0.8rem;
+        }
+
+        .mini-box-label {
+            font-size: 0.72rem;
+            font-weight: 700;
+            color: var(--text-muted);
+            margin-bottom: 0.35rem;
+            display: flex;
+            justify-content: space-between;
+        }
+
+        .pairs-list {
+            max-height: 110px;
+            overflow-y: auto;
+            font-family: 'Fira Code', monospace;
+            font-size: 0.73rem;
+            color: #334155;
+            display: flex;
+            flex-direction: column;
+            gap: 0.25rem;
+        }
+
+        /* Etapa 2A: Funil de Limpeza */
+        .funnel-steps {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 0.75rem;
+            margin-bottom: 0.9rem;
+        }
+
+        @media (max-width: 700px) {
+            .funnel-steps { grid-template-columns: 1fr; }
+        }
+
+        .funnel-stage {
+            border: 1.5px solid #e2e8f0;
+            border-radius: var(--radius-md);
+            padding: 0.75rem;
+            background: #ffffff;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            gap: 0.5rem;
+        }
+
+        .funnel-stage.completed {
+            border-color: #6ee7b7;
+            background: #f0fdf4;
+        }
+
+        .funnel-stage h4 {
+            font-size: 0.8rem;
+            font-weight: 700;
+            color: var(--text-main);
+        }
+
+        .funnel-stage p {
+            font-size: 0.74rem;
+            color: var(--text-muted);
+        }
+
+        .trash-zone {
+            margin-top: 0.75rem;
+            padding: 0.65rem 0.85rem;
+            border-radius: var(--radius-md);
+            border: 1.5px dashed #fca5a5;
+            background: #fef2f2;
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 0.5rem;
+            min-height: 44px;
+            transition: all 0.2s ease;
+        }
+
+        .trash-zone.drag-over {
+            background: #fee2e2;
+            border-color: #dc2626;
+            transform: scale(1.01);
+        }
+
+        .trash-label {
+            font-size: 0.75rem;
+            font-weight: 700;
+            color: #991b1b;
+            margin-right: 0.25rem;
+        }
+
+        /* Etapa 2B: set() e sorted() */
+        .corpus-controls {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 0.5rem;
+            margin-bottom: 0.75rem;
+        }
+
+        .sorted-grid {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 0.5rem;
+            padding: 0.85rem;
+            background: #f8fafc;
+            border: 1px solid #e2e8f0;
+            border-radius: var(--radius-md);
+            min-height: 68px;
+        }
+
+        .indexed-word {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            background: white;
+            border: 1.5px solid #cbd5e1;
+            border-radius: 9px;
+            padding: 0.35rem 0.65rem;
+            min-width: 64px;
+            cursor: grab;
+            transition: all 0.2s ease;
+            animation: popIn 0.25s ease-out;
+        }
+
+        .indexed-word:active { cursor: grabbing; }
+
+        .indexed-word.sorted-ok {
+            border-color: #0f766e;
+            background: #f0fdfa;
+        }
+
+        .indexed-word .idx-num {
+            font-family: 'Fira Code', monospace;
+            font-size: 0.65rem;
+            color: #64748b;
+            font-weight: 600;
+        }
+
+        .indexed-word .word-txt {
+            font-family: 'Fira Code', monospace;
+            font-size: 0.85rem;
+            font-weight: 700;
+            color: #0f172a;
+        }
+
+        /* Painel de Código Python */
+        .code-card {
+            background: var(--code-bg);
+            color: #e2e8f0;
+            border-radius: var(--radius-lg);
+            overflow: hidden;
+            box-shadow: var(--shadow-md);
+            border: 1px solid #1e293b;
+        }
+
+        .code-header {
+            background: #1e293b;
+            padding: 0.7rem 1rem;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            border-bottom: 1px solid #334155;
+        }
+
+        .dots {
+            display: flex;
+            gap: 0.35rem;
+            align-items: center;
+        }
+
+        .dot { width: 10px; height: 10px; border-radius: 50%; }
+        .dot.r { background: #ef4444; }
+        .dot.y { background: #f59e0b; }
+        .dot.g { background: #10b981; }
+
+        .code-body {
+            padding: 0.9rem 0.75rem;
+            font-family: 'Fira Code', monospace;
+            font-size: 0.76rem;
+            line-height: 1.55;
+            overflow-x: auto;
+        }
+
+        .py-line {
+            padding: 0.1rem 0.5rem;
+            border-radius: 4px;
+            border-left: 3px solid transparent;
+            white-space: pre;
+            transition: background 0.2s ease;
+        }
+
+        .py-line.active {
+            background: rgba(250, 204, 21, 0.18);
+            border-left-color: #facc15;
+            color: #fef08a;
+        }
+
+        .kw { color: #c084fc; }
+        .fn { color: #38bdf8; }
+        .str { color: #34d399; }
+        .cmt { color: #64748b; }
+        .var { color: #f472b6; }
+
+        .console-box {
+            background: #020617;
+            padding: 0.8rem 1rem;
+            border-top: 1px solid #1e293b;
+            font-size: 0.78rem;
+        }
+
+        .console-title {
+            font-size: 0.68rem;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            color: #64748b;
+            font-weight: 700;
+            margin-bottom: 0.25rem;
+        }
+
+        .console-msg {
+            font-family: 'Fira Code', monospace;
+            color: #5eead4;
+            min-height: 2.4em;
+        }
+
+        /* Saída PKL e Conexão Etapa 3 */
+        .pkl-card {
+            background: white;
+            border: 1.5px solid #cbd5e1;
+            border-radius: var(--radius-lg);
+            padding: 1.25rem;
+            box-shadow: var(--shadow-sm);
+        }
+
+        .pkl-card.unlocked {
+            border-color: #10b981;
+            background: linear-gradient(to bottom right, #ffffff, #ecfdf5);
+        }
+
+        .pkl-file {
+            background: #0f172a;
+            color: #f8fafc;
+            border-radius: 10px;
+            padding: 0.75rem 0.9rem;
+            margin-top: 0.65rem;
+            font-family: 'Fira Code', monospace;
+            font-size: 0.76rem;
+        }
+
+        .pkl-file-header {
+            display: flex;
+            justify-content: space-between;
+            color: #94a3b8;
+            font-size: 0.7rem;
+            margin-bottom: 0.3rem;
+        }
+
+        .bridge-note {
+            margin-top: 0.9rem;
+            background: #eff6ff;
+            border: 1px solid #bfdbfe;
+            border-radius: 10px;
+            padding: 0.75rem 0.9rem;
+            font-size: 0.8rem;
+            color: #1e3a8a;
+        }
+
+        /* Feedback Toast / Banner inline */
+        .feedback-strip {
+            padding: 0.65rem 0.9rem;
+            border-radius: 9px;
+            font-size: 0.8rem;
+            font-weight: 500;
+            margin-top: 0.65rem;
+            display: none;
+        }
+        .feedback-strip.show { display: block; animation: popIn 0.2s ease; }
+        .feedback-strip.info { background: #e0f2fe; color: #075985; border: 1px solid #bae6fd; }
+        .feedback-strip.success { background: #d1fae5; color: #065f46; border: 1px solid #6ee7b7; }
+        .feedback-strip.warn { background: #fef3c7; color: #92400e; border: 1px solid #fcd34d; }
+        .feedback-strip.error { background: #fee2e2; color: #991b1b; border: 1px solid #fca5a5; }
+
+        @keyframes popIn {
+            from { opacity: 0; transform: scale(0.92); }
+            to { opacity: 1; transform: scale(1); }
+        }
+    </style>
+</head>
+<body>
+
+<header>
+    <div class="header-container">
+        <div>
+            <div class="badge-top">
+                <span>PLN em Python</span>
+                <span>•</span>
+                <span>Etapas 1 e 2: Pré-processamento</span>
+            </div>
+            <h1>Do Texto Bruto (<code style="font-size: 1.25rem;">intents.json</code>) ao Vocabulário (<code style="font-size: 1.25rem;">.pkl</code>)</h1>
+            <p>Veja na prática como <code>nltk.word_tokenize</code>, <code>PorterStemmer</code>, <code>set()</code> e <code>sorted()</code> preparam o molde fixo usado depois no Bag of Words (Etapa 3).</p>
+        </div>
+
+        <div class="mode-switch">
+            <button id="btnModeGuided" class="mode-btn active" onclick="setMode('guided')">🧭 Modo Guiado</button>
+            <button id="btnModeChallenge" class="mode-btn" onclick="setMode('challenge')">🎯 Desafio do Aluno</button>
+        </div>
+    </div>
+</header>
+
+<main>
+    <!-- Banner de Orientação Dinâmico -->
+    <div id="guideBanner" class="guide-banner">
+        <div class="guide-text">
+            <h2 id="bannerHeading">Modo Guiado: Acompanhe a transformação passo a passo</h2>
+            <p id="bannerSub">Comece clicando nas frases do <strong>intents.json</strong> (ou em <em>"Tokenizar Todas"</em>) para quebrar o texto em pedaços.</p>
+        </div>
+        <div style="display: flex; align-items: center; gap: 0.6rem;">
+            <span id="challengeScore" class="score-pill">⭐ Pontos: 0 / 100</span>
+            <button class="btn btn-outline btn-sm" onclick="resetAll()">↺ Reiniciar Laboratório</button>
+        </div>
+    </div>
+
+    <div class="workspace-grid">
+        <!-- COLUNA ESQUERDA: FLUXO DAS ETAPAS 1 E 2 -->
+        <div class="pipeline-column">
+
+            <!-- BLOCO 0: INTENTS.JSON -->
+            <section class="card step-highlight" id="card-intents">
+                <div class="card-header">
+                    <div>
+                        <span class="step-tag teal">Arquivo de Entrada • intents.json</span>
+                        <h3 class="card-title">1. Base de Exemplos do Chatbot</h3>
+                        <p class="card-subtitle">Clique em uma frase para tokenizar individualmente ou use o botão ao lado para processar todas.</p>
+                    </div>
+                    <div class="scenario-tabs">
+                        <button id="scen-loja" class="btn btn-primary btn-sm" onclick="switchScenario('loja')">🏪 Atendimento Loja</button>
+                        <button id="scen-escola" class="btn btn-outline btn-sm" onclick="switchScenario('escola')">🎓 Suporte Escola</button>
+                    </div>
+                </div>
+
+                <div id="intentGroupsContainer" class="intent-groups">
+                    <!-- Renderizado via JS -->
+                </div>
+
+                <!-- Adicionar frase customizada -->
+                <div class="add-phrase-bar">
+                    <select id="newPhraseTag" aria-label="Categoria da nova frase"></select>
+                    <input type="text" id="newPhraseInput" placeholder="Adicionar frase de teste (ex: Oi! Quero ajuda?)" onkeyup="if(event.key==='Enter') addCustomPattern()">
+                    <button class="btn btn-outline btn-sm" onclick="addCustomPattern()">+ Incluir no JSON</button>
+                    <button class="btn btn-primary btn-sm" onclick="tokenizeAllPatterns()">⚡ Tokenizar Todas as Frases</button>
+                </div>
+            </section>
+
+            <!-- ETAPA 1: TOKENIZAÇÃO E EXTRAÇÃO -->
+            <section class="card" id="card-step1">
+                <div class="card-header">
+                    <div>
+                        <span class="step-tag teal">Etapa 1 • nltk.word_tokenize()</span>
+                        <h3 class="card-title">Separação em Tokens, Categorias e Pares</h3>
+                        <p class="card-subtitle">Cada frase é fatiada em palavras e pontuações. Tudo vai para <code>words</code> (ainda sujo e com repetições).</p>
+                    </div>
+                    <span id="wordsCountBadge" class="tag-pill">0 tokens em words</span>
+                </div>
+
+                <div style="font-size: 0.75rem; font-weight: 700; color: var(--text-muted); margin-bottom: 0.35rem;">
+                    Lista <code>words</code> (com maiúsculas, pontuações e palavras repetidas):
+                </div>
+                <div id="rawWordsStream" class="token-stream">
+                    <span style="font-size: 0.8rem; color: #94a3b8;">Aguardando tokenização das frases acima...</span>
+                </div>
+
+                <div class="dual-lists">
+                    <div class="mini-box">
+                        <div class="mini-box-label">
+                            <span>Lista <code>classes</code> (tags únicas)</span>
+                            <span id="classesCount">0</span>
+                        </div>
+                        <div id="classesPreview" style="display: flex; flex-wrap: wrap; gap: 0.35rem;">
+                            <span style="font-size: 0.75rem; color: #94a3b8;">Vazia</span>
+                        </div>
+                    </div>
+
+                    <div class="mini-box">
+                        <div class="mini-box-label">
+                            <span><code>word_tags_list</code> (pares para Etapa 3)</span>
+                            <span id="pairsCount">0 pares</span>
+                        </div>
+                        <div id="wordTagsPreview" class="pairs-list">
+                            <span style="color: #94a3b8;">Nenhum par extraído ainda.</span>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- ETAPA 2A: FUNIL DE LIMPEZA E STEMMING -->
+            <section class="card" id="card-step2a">
+                <div class="card-header">
+                    <div>
+                        <span class="step-tag amber">Etapa 2A • get_stem_words()</span>
+                        <h3 class="card-title">Funil de Limpeza e Redução ao Radical (Stemming)</h3>
+                        <p class="card-subtitle">Antes de criar o vocabulário, limpamos ruídos para que <em>"Olá!"</em> e <em>"olá"</em> não virem palavras diferentes.</p>
+                    </div>
+                </div>
+
+                <!-- 3 Estágios do Funil -->
+                <div class="funnel-steps">
+                    <div class="funnel-stage" id="stage-ignore">
+                        <div>
+                            <h4>1. Filtro <code>ignore_words</code></h4>
+                            <p>Remove <code>? ! , . 's 'm</code> que não mudam a intenção da frase.</p>
+                        </div>
+                        <button id="btnFilterPunct" class="btn btn-amber btn-sm" onclick="applyPunctuationFilter()" disabled>
+                            🧹 Remover Pontuação
+                        </button>
+                    </div>
+
+                    <div class="funnel-stage" id="stage-lower">
+                        <div>
+                            <h4>2. Minúsculas <code>.lower()</code></h4>
+                            <p>Padroniza tudo: <code>"Oi"</code> e <code>"oi"</code> passam a ser iguais.</p>
+                        </div>
+                        <button id="btnLower" class="btn btn-amber btn-sm" onclick="applyLowerFilter()" disabled>
+                            🔡 Converter .lower()
+                        </button>
+                    </div>
+
+                    <div class="funnel-stage" id="stage-stem">
+                        <div>
+                            <h4>3. Radical <code>stemmer.stem()</code></h4>
+                            <p>Corta sufixos para unir variações (ex: <code>horários</code> → <code>horári</code>).</p>
+                        </div>
+                        <button id="btnStem" class="btn btn-amber btn-sm" onclick="applyStemFilter()" disabled>
+                            ✂️ Aplicar Stemming
+                        </button>
+                    </div>
+                </div>
+
+                <div style="font-size: 0.75rem; font-weight: 700; color: var(--text-muted); margin-bottom: 0.35rem;">
+                    Lista <code>stem_words</code> em processamento:
+                </div>
+                <div id="cleaningStream" class="token-stream">
+                    <span style="font-size: 0.8rem; color: #94a3b8;">Tokenize as frases na Etapa 1 para alimentar o funil...</span>
+                </div>
+
+                <!-- Lixeira de Ignorados (aceita clique ou drag & drop) -->
+                <div id="trashZone" class="trash-zone" ondragover="allowDropTrash(event)" ondragleave="leaveDropTrash()" ondrop="dropToTrash(event)">
+                    <span class="trash-label">🗑️ Ignorados (<code>ignore_words</code>):</span>
+                    <div id="ignoredTokensList" style="display: flex; flex-wrap: wrap; gap: 0.35rem;">
+                        <span style="font-size: 0.74rem; color: #b91c1c; opacity: 0.7;">Arraste pontuações para cá ou use o botão acima</span>
+                    </div>
+                </div>
+
+                <div id="feedbackStep2A" class="feedback-strip"></div>
+            </section>
+
+            <!-- ETAPA 2B: VOCABULÁRIO ÚNICO E ORDENADO -->
+            <section class="card" id="card-step2b">
+                <div class="card-header">
+                    <div>
+                        <span class="step-tag purple">Etapa 2B • create_bot_corpus()</span>
+                        <h3 class="card-title">Vocabulário Único (<code>set</code>) e Ordem Fixa (<code>sorted</code>)</h3>
+                        <p class="card-subtitle">Sem repetições e em ordem alfabética, cada palavra ganha um índice fixo (<code>0, 1, 2...</code>) para o vetor da Etapa 3.</p>
+                    </div>
+                </div>
+
+                <div class="corpus-controls">
+                    <button id="btnApplySet" class="btn btn-purple btn-sm" onclick="applySetDeduplication()" disabled>
+                        🧬 Aplicar set() (Remover Repetições)
+                    </button>
+                    <button id="btnApplySorted" class="btn btn-purple btn-sm" onclick="applySortedOrder()" disabled>
+                        🔤 Aplicar sorted() (Ordem Alfabética)
+                    </button>
+                    <button id="btnVerifyChallengeOrder" class="btn btn-primary btn-sm" style="display: none;" onclick="verifyChallengeCorpus()">
+                        ✔ Validar Vocabulário Final
+                    </button>
+                </div>
+
+                <div id="corpusContainer" class="sorted-grid">
+                    <span style="font-size: 0.8rem; color: #94a3b8; align-self: center;">Conclua a limpeza na Etapa 2A para gerar o vocabulário final...</span>
+                </div>
+
+                <div id="feedbackStep2B" class="feedback-strip"></div>
+            </section>
+
+        </div>
+
+        <!-- COLUNA DIREITA: CÓDIGO PYTHON SINCRONIZADO + ARQUIVOS PKL -->
+        <aside class="sticky-sidebar">
+            <!-- Código Python -->
+            <div class="code-card">
+                <div class="code-header">
+                    <div class="dots">
+                        <span class="dot r"></span>
+                        <span class="dot y"></span>
+                        <span class="dot g"></span>
+                        <span style="margin-left: 0.4rem; font-size: 0.75rem; font-weight: 600; color: #cbd5e1;" class="mono">etapas1_2_corpus.py</span>
+                    </div>
+                    <span id="codeStepBadge" class="mono" style="font-size: 0.7rem; background: #334155; padding: 0.15rem 0.5rem; border-radius: 5px; color: #94a3b8;">Aguardando</span>
+                </div>
+
+                <div class="code-body">
+                    <div id="py-1" class="py-line"><span class="cmt"># ETAPA 1: Tokenizar frases e coletar tags</span></div>
+                    <div id="py-2" class="py-line"><span class="kw">for</span> intent <span class="kw">in</span> intents[<span class="str">'intents'</span>]:</div>
+                    <div id="py-3" class="py-line">    <span class="kw">for</span> pattern <span class="kw">in</span> intent[<span class="str">'patterns'</span>]:</div>
+                    <div id="py-4" class="py-line">        pattern_word = nltk.<span class="fn">word_tokenize</span>(pattern)</div>
+                    <div id="py-5" class="py-line">        words.<span class="fn">extend</span>(pattern_word)</div>
+                    <div id="py-6" class="py-line">        word_tags_list.<span class="fn">append</span>((pattern_word, intent[<span class="str">'tag'</span>]))</div>
+                    <div id="py-7" class="py-line">    <span class="kw">if</span> intent[<span class="str">'tag'</span>] <span class="kw">not in</span> classes:</div>
+                    <div id="py-8" class="py-line">        classes.<span class="fn">append</span>(intent[<span class="str">'tag'</span>])</div>
+                    <div style="height: 6px;"></div>
+                    <div id="py-9" class="py-line"><span class="cmt"># ETAPA 2A: Ignorar pontuação, minúsculas e stem</span></div>
+                    <div id="py-10" class="py-line"><span class="kw">for</span> word <span class="kw">in</span> words:</div>
+                    <div id="py-11" class="py-line">    <span class="kw">if</span> word <span class="kw">not in</span> ignore_words:</div>
+                    <div id="py-12" class="py-line">        w = stemmer.<span class="fn">stem</span>(word.<span class="fn">lower</span>())</div>
+                    <div id="py-13" class="py-line">        stem_words.<span class="fn">append</span>(w)</div>
+                    <div style="height: 6px;"></div>
+                    <div id="py-14" class="py-line"><span class="cmt"># ETAPA 2B: Remover duplicatas e ordenar</span></div>
+                    <div id="py-15" class="py-line">stem_words = <span class="fn">sorted</span>(<span class="fn">list</span>(<span class="fn">set</span>(stem_words)))</div>
+                    <div id="py-16" class="py-line">classes = <span class="fn">sorted</span>(<span class="fn">list</span>(<span class="fn">set</span>(classes)))</div>
+                    <div id="py-17" class="py-line">pickle.<span class="fn">dump</span>(stem_words, <span class="fn">open</span>(<span class="str">'words.pkl'</span>, <span class="str">'wb'</span>))</div>
+                    <div id="py-18" class="py-line">pickle.<span class="fn">dump</span>(classes, <span class="fn">open</span>(<span class="str">'classes.pkl'</span>, <span class="str">'wb'</span>))</div>
+                </div>
+
+                <div class="console-box">
+                    <div class="console-title">Explicação do Passo Atual:</div>
+                    <div id="consoleOutput" class="console-msg">Clique em uma frase do intents.json para iniciar a Etapa 1.</div>
+                </div>
+            </div>
+
+            <!-- SAÍDA FINAL: ARQUIVOS .PKL -->
+            <div class="pkl-card" id="pklOutputCard">
+                <div style="display: flex; align-items: center; justify-content: space-between; gap: 0.5rem;">
+                    <div>
+                        <span class="step-tag green">Saída da Etapa 2 • Arquivos Salvos</span>
+                        <h3 class="card-title">Molde Pronto: <code>words.pkl</code> e <code>classes.pkl</code></h3>
+                    </div>
+                    <span id="pklLockStatus" style="font-size: 0.75rem; font-weight: 700; color: #64748b;">🔒 Em construção</span>
+                </div>
+
+                <div class="pkl-file">
+                    <div class="pkl-file-header">
+                        <span>📦 words.pkl (Vocabulário Mestre)</span>
+                        <span id="pklWordsLen">0 palavras</span>
+                    </div>
+                    <div id="pklWordsContent" style="color: #34d399; word-break: break-word;">[]</div>
+                </div>
+
+                <div class="pkl-file">
+                    <div class="pkl-file-header">
+                        <span>🏷️ classes.pkl (Categorias Ordenadas)</span>
+                        <span id="pklClassesLen">0 classes</span>
+                    </div>
+                    <div id="pklClassesContent" style="color: #c084fc; word-break: break-word;">[]</div>
+                </div>
+
+                <div class="bridge-note">
+                    <strong>🔗 Conexão com a Etapa 3 (Bag of Words):</strong><br>
+                    Pronto! Agora essas duas listas ordenadas servem de <strong>molde fixo</strong> para a Etapa 3: cada palavra de <code>words.pkl</code> vira uma coluna (<code>0</code> ou <code>1</code>) e cada item de <code>classes.pkl</code> vira uma posição no gabarito da rede neural.
+                </div>
+            </div>
+        </aside>
+    </div>
+</main>
+
+<script>
+    /**
+     * CENÁRIOS DIDÁTICOS DE INTENTS.JSON
+     */
+    const SCENARIOS = {
+        loja: {
+            name: "Atendimento Loja",
+            intents: [
+                { tag: "saudacao", patterns: ["Olá! Tudo bem?", "Oi! Bom dia."] },
+                { tag: "horario", patterns: ["Oi! Qual o horário?", "Quais horários abrem?"] },
+                { tag: "despedida", patterns: ["Tchau! Até logo."] }
+            ]
+        },
+        escola: {
+            name: "Suporte Escola",
+            intents: [
+                { tag: "saudacao", patterns: ["Olá! Tudo bem?", "Oi, preciso de ajuda!"] },
+                { tag: "matricula", patterns: ["Quero ajuda, por favor.", "Como faço matrícula?"] },
+                { tag: "despedida", patterns: ["Até logo, obrigado!"] }
+            ]
+        }
+    };
+
+    const IGNORE_WORDS = ['?', '!', ',', '.', "'s", "'m", ';', ':'];
+
+    /**
+     * Stemmer didático em Português (simula o PorterStemmer reduzindo sufixos comuns)
+     */
+    function didacticStem(word) {
+        const w = word.toLowerCase();
+        const manualMap = {
+            'olá': 'olá',
+            'ola': 'olá',
+            'oi': 'oi',
+            'tudo': 'tudo',
+            'bem': 'bem',
+            'bom': 'bom',
+            'dia': 'dia',
+            'qual': 'qual',
+            'quais': 'qual',
+            'o': 'o',
+            'horário': 'horári',
+            'horários': 'horári',
+            'abrem': 'abr',
+            'tchau': 'tchau',
+            'até': 'até',
+            'logo': 'logo',
+            'preciso': 'precis',
+            'de': 'de',
+            'ajuda': 'ajud',
+            'ajudando': 'ajud',
+            'quero': 'quer',
+            'por': 'por',
+            'favor': 'favor',
+            'como': 'com',
+            'faço': 'faç',
+            'matrícula': 'matrícul',
+            'obrigado': 'obrig'
+        };
+        if (manualMap[w]) return manualMap[w];
+        if (w.length > 4) {
+            return w.replace(/(ando|endo|indo|s|es|os|as|o|a|e)$/, '');
+        }
+        return w;
+    }
+
+    /**
+     * Estado Global do Laboratório
+     */
+    let state = {
+        mode: 'guided', // 'guided' ou 'challenge'
+        scenarioKey: 'loja',
+        intentsData: [],
+        tokenizedFlags: {}, // key: "tagIdx-patIdx" -> boolean
+        words: [],          // tokens brutos extraídos na Etapa 1
+        classes: [],        // tags únicas coletadas na Etapa 1
+        wordTagsList: [],   // pares (tokens, tag)
+        // Estado da Etapa 2A
+        cleaningTokens: [], // objetos { id, text, isPunct, removed }
+        ignoredTokens: [],
+        punctDone: false,
+        lowerDone: false,
+        stemDone: false,
+        // Estado da Etapa 2B
+        corpusTokens: [],   // lista de strings na fase 2B
+        setDone: false,
+        sortedDone: false,
+        // Pontuação no Modo Desafio
+        score: 0,
+        draggedTokenId: null,
+        draggedCorpusIdx: null
+    };
+
+    /**
+     * Inicialização e Reset
+     */
+    function init() {
+        loadScenario('loja');
+    }
+
+    function switchScenario(key) {
+        state.scenarioKey = key;
+        document.getElementById('scen-loja').className = key === 'loja' ? 'btn btn-primary btn-sm' : 'btn btn-outline btn-sm';
+        document.getElementById('scen-escola').className = key === 'escola' ? 'btn btn-primary btn-sm' : 'btn btn-outline btn-sm';
+        loadScenario(key);
+    }
+
+    function loadScenario(key) {
+        // Clona profundamente os dados do cenário
+        state.intentsData = JSON.parse(JSON.stringify(SCENARIOS[key].intents));
+        resetProgressKeepIntents();
+    }
+
+    function resetAll() {
+        loadScenario(state.scenarioKey);
+    }
+
+    function resetProgressKeepIntents() {
+        state.tokenizedFlags = {};
+        state.words = [];
+        state.classes = [];
+        state.wordTagsList = [];
+        state.cleaningTokens = [];
+        state.ignoredTokens = [];
+        state.punctDone = false;
+        state.lowerDone = false;
+        state.stemDone = false;
+        state.corpusTokens = [];
+        state.setDone = false;
+        state.sortedDone = false;
+        state.score = 0;
+
+        updateScoreUI();
+        renderTagSelect();
+        renderIntentsJSON();
+        renderStep1();
+        renderStep2A();
+        renderStep2B();
+        renderPKLOutput();
+        highlightPyLines([]);
+        setConsole("Clique em qualquer frase do intents.json (ou em 'Tokenizar Todas as Frases') para começar.");
+        clearFeedback('feedbackStep2A');
+        clearFeedback('feedbackStep2B');
+    }
+
+    function setMode(newMode) {
+        state.mode = newMode;
+        const btnG = document.getElementById('btnModeGuided');
+        const btnC = document.getElementById('btnModeChallenge');
+        const banner = document.getElementById('guideBanner');
+        const heading = document.getElementById('bannerHeading');
+        const sub = document.getElementById('bannerSub');
+        const scorePill = document.getElementById('challengeScore');
+
+        if (newMode === 'guided') {
+            btnG.className = 'mode-btn active';
+            btnC.className = 'mode-btn';
+            banner.className = 'guide-banner';
+            heading.textContent = 'Modo Guiado: Acompanhe a transformação passo a passo';
+            sub.innerHTML = 'Clique nas frases do <strong>intents.json</strong> e avance pelos botões de limpeza (<code>ignore_words</code>, <code>.lower()</code>, <code>stem()</code>, <code>set()</code>, <code>sorted()</code>).';
+            scorePill.style.display = 'none';
+        } else {
+            btnG.className = 'mode-btn';
+            btnC.className = 'mode-btn challenge-active';
+            banner.className = 'guide-banner challenge-mode';
+            heading.textContent = '🎯 Modo Desafio do Aluno: Coloque a mão na massa!';
+            sub.innerHTML = '1) Tokenize as frases. 2) <strong>Clique ou arraste as pontuações</strong> para a lixeira. 3) <strong>Clique nas palavras duplicadas</strong> para simular o <code>set()</code> e <strong>arraste os blocos</strong> para colocar em ordem alfabética!';
+            scorePill.style.display = 'inline-block';
+        }
+        resetProgressKeepIntents();
+    }
+
+    function updateScoreUI() {
+        document.getElementById('challengeScore').textContent = `⭐ Pontos: ${state.score} / 100`;
+    }
+
+    function addPoints(pts) {
+        if (state.mode !== 'challenge') return;
+        state.score = Math.min(100, state.score + pts);
+        updateScoreUI();
+    }
+
+    /**
+     * Renderização do intents.json
+     */
+    function renderTagSelect() {
+        const sel = document.getElementById('newPhraseTag');
+        sel.innerHTML = state.intentsData.map(item => `<option value="${item.tag}">tag: "${item.tag}"</option>`).join('');
+    }
+
+    function renderIntentsJSON() {
+        const container = document.getElementById('intentGroupsContainer');
+        container.innerHTML = state.intentsData.map((intent, tIdx) => `
+            <div class="intent-box">
+                <div class="intent-tag-header">
+                    <span class="tag-pill">"tag": "${intent.tag}"</span>
+                    <span style="font-size: 0.7rem; color: #64748b;">${intent.patterns.length} padrões</span>
+                </div>
+                <div>
+                    ${intent.patterns.map((pat, pIdx) => {
+                        const key = `${tIdx}-${pIdx}`;
+                        const done = !!state.tokenizedFlags[key];
+                        return `
+                            <div class="pattern-item ${done ? 'tokenized' : ''}" onclick="tokenizeSinglePattern(${tIdx}, ${pIdx})">
+                                <span>"${pat}"</span>
+                                <span class="pattern-status ${done ? 'status-done' : 'status-pending'}">
+                                    ${done ? '✔ Tokenizado' : 'Tokenizar →'}
+                                </span>
+                            </div>
+                        `;
+                    }).join('')}
+                </div>
+            </div>
+        `).join('');
+    }
+
+    function addCustomPattern() {
+        const input = document.getElementById('newPhraseInput');
+        const tag = document.getElementById('newPhraseTag').value;
+        const text = input.value.trim();
+        if (!text) return;
+
+        const targetIntent = state.intentsData.find(i => i.tag === tag);
+        if (targetIntent) {
+            targetIntent.patterns.push(text);
+            input.value = '';
+            renderIntentsJSON();
+        }
+    }
+
+    /**
+     * ETAPA 1: Tokenização
+     */
+    function nltkWordTokenize(sentence) {
+        // Separa palavras (incluindo acentos) e sinais de pontuação individuais
+        return sentence.match(/[\wÀ-ÿ]+|[?!.,;'":]/g) || [];
+    }
+
+    function tokenizeSinglePattern(tIdx, pIdx) {
+        const key = `${tIdx}-${pIdx}`;
+        if (state.tokenizedFlags[key]) return;
+
+        const intent = state.intentsData[tIdx];
+        const pattern = intent.patterns[pIdx];
+        const tokens = nltkWordTokenize(pattern);
+
+        state.tokenizedFlags[key] = true;
+        state.words.push(...tokens);
+        state.wordTagsList.push({ tokens, tag: intent.tag });
+
+        if (!state.classes.includes(intent.tag)) {
+            state.classes.push(intent.tag);
+        }
+
+        // Sincroniza tokens para o funil da Etapa 2A
+        syncCleaningTokensFromWords();
+
+        renderIntentsJSON();
+        renderStep1();
+        renderStep2A();
+        renderPKLOutput();
+
+        highlightPyLines([4, 5, 6, 7, 8]);
+        setConsole(`nltk.word_tokenize("${pattern}") → ${JSON.stringify(tokens)} | tag: '${intent.tag}'`);
+        addPoints(5);
+    }
+
+    function tokenizeAllPatterns() {
+        let addedAny = false;
+        state.intentsData.forEach((intent, tIdx) => {
+            intent.patterns.forEach((pattern, pIdx) => {
+                const key = `${tIdx}-${pIdx}`;
+                if (!state.tokenizedFlags[key]) {
+                    const tokens = nltkWordTokenize(pattern);
+                    state.tokenizedFlags[key] = true;
+                    state.words.push(...tokens);
+                    state.wordTagsList.push({ tokens, tag: intent.tag });
+                    if (!state.classes.includes(intent.tag)) {
+                        state.classes.push(intent.tag);
+                    }
+                    addedAny = true;
+                }
+            });
+        });
+
+        if (addedAny) {
+            syncCleaningTokensFromWords();
+            renderIntentsJSON();
+            renderStep1();
+            renderStep2A();
+            renderPKLOutput();
+            highlightPyLines([2, 3, 4, 5, 6, 8]);
+            setConsole(`Todas as frases foram tokenizadas! Total de ${state.words.length} tokens brutos reunidos em 'words'.`);
+            addPoints(15);
+        }
+    }
+
+    function syncCleaningTokensFromWords() {
+        // Reinicia a esteira 2A/2B sempre que novos tokens entram na Etapa 1
+        state.punctDone = false;
+        state.lowerDone = false;
+        state.stemDone = false;
+        state.ignoredTokens = [];
+        state.setDone = false;
+        state.sortedDone = false;
+        state.corpusTokens = [];
+
+        state.cleaningTokens = state.words.map((tok, idx) => ({
+            id: `tok-${idx}-${Math.random().toString(36).slice(2, 6)}`,
+            text: tok,
+            isPunct: IGNORE_WORDS.includes(tok),
+            isUpper: /[A-ZÀ-Ý]/.test(tok),
+            isStemmed: false
+        }));
+    }
+
+    function renderStep1() {
+        const stream = document.getElementById('rawWordsStream');
+        document.getElementById('wordsCountBadge').textContent = `${state.words.length} tokens em words`;
+
+        if (state.words.length === 0) {
+            stream.innerHTML = `<span style="font-size: 0.8rem; color: #94a3b8;">Aguardando tokenização das frases acima...</span>`;
+        } else {
+            stream.innerHTML = state.words.map(tok => {
+                const isPunct = IGNORE_WORDS.includes(tok);
+                const isUpper = /[A-ZÀ-Ý]/.test(tok);
+                let cls = 'token-chip';
+                if (isPunct) cls += ' punct';
+                else if (isUpper) cls += ' upper';
+                return `<span class="${cls}" title="${isPunct ? 'Pontuação' : isUpper ? 'Contém maiúscula' : 'Palavra'}">'${tok}'</span>`;
+            }).join('');
+        }
+
+        // Classes
+        document.getElementById('classesCount').textContent = state.classes.length;
+        const classesDiv = document.getElementById('classesPreview');
+        if (state.classes.length === 0) {
+            classesDiv.innerHTML = `<span style="font-size: 0.75rem; color: #94a3b8;">Vazia</span>`;
+        } else {
+            classesDiv.innerHTML = state.classes.map(c => `<span class="tag-pill">'${c}'</span>`).join('');
+        }
+
+        // Word tags list
+        document.getElementById('pairsCount').textContent = `${state.wordTagsList.length} pares`;
+        const pairsDiv = document.getElementById('wordTagsPreview');
+        if (state.wordTagsList.length === 0) {
+            pairsDiv.innerHTML = `<span style="color: #94a3b8;">Nenhum par extraído ainda.</span>`;
+        } else {
+            pairsDiv.innerHTML = state.wordTagsList.map(p =>
+                `<div>([${p.tokens.map(t => `'${t}'`).join(', ')}], <strong>'${p.tag}'</strong>)</div>`
+            ).join('');
+        }
+    }
+
+    /**
+     * ETAPA 2A: Limpeza & Stemming
+     */
+    function renderStep2A() {
+        const stream = document.getElementById('cleaningStream');
+        const hasTokens = state.cleaningTokens.length > 0;
+
+        // Atualiza botões do funil
+        const btnPunct = document.getElementById('btnFilterPunct');
+        const btnLower = document.getElementById('btnLower');
+        const btnStem = document.getElementById('btnStem');
+
+        document.getElementById('stage-ignore').classList.toggle('completed', state.punctDone);
+        document.getElementById('stage-lower').classList.toggle('completed', state.lowerDone);
+        document.getElementById('stage-stem').classList.toggle('completed', state.stemDone);
+
+        if (state.mode === 'challenge') {
+            btnPunct.textContent = state.punctDone ? '✔ Pontuação Removida' : '👆 Clique/Arraste as Pontuações';
+            btnPunct.disabled = true; // No desafio o aluno clica ou arrasta os tokens
+        } else {
+            btnPunct.textContent = state.punctDone ? '✔ Pontuação Removida' : '🧹 Remover Pontuação';
+            btnPunct.disabled = !hasTokens || state.punctDone;
+        }
+
+        btnLower.textContent = state.lowerDone ? '✔ Tudo em Minúsculas' : '🔡 Converter .lower()';
+        btnLower.disabled = !hasTokens || !state.punctDone || state.lowerDone;
+
+        btnStem.textContent = state.stemDone ? '✔ Radicais Extraídos' : '✂️ Aplicar Stemming';
+        btnStem.disabled = !hasTokens || !state.lowerDone || state.stemDone;
+
+        if (!hasTokens) {
+            stream.innerHTML = `<span style="font-size: 0.8rem; color: #94a3b8;">Tokenize as frases na Etapa 1 para alimentar o funil...</span>`;
+        } else {
+            stream.innerHTML = state.cleaningTokens.map(item => {
+                let cls = 'token-chip';
+                let extraAttr = '';
+                if (item.isPunct) {
+                    cls += ' punct clickable';
+                    extraAttr = `draggable="true" ondragstart="startDragTrash(event, '${item.id}')" onclick="removePunctToken('${item.id}')" title="Clique ou arraste para a lixeira de ignore_words"`;
+                } else if (item.isStemmed) {
+                    cls += ' stemmed';
+                } else if (/[A-ZÀ-Ý]/.test(item.text)) {
+                    cls += ' upper';
+                }
+                return `<span class="${cls}" ${extraAttr}>'${item.text}'</span>`;
+            }).join('');
+        }
+
+        // Lixeira
+        const trashDiv = document.getElementById('ignoredTokensList');
+        if (state.ignoredTokens.length === 0) {
+            trashDiv.innerHTML = `<span style="font-size: 0.74rem; color: #b91c1c; opacity: 0.7;">Arraste pontuações para cá ou clique nelas</span>`;
+        } else {
+            trashDiv.innerHTML = state.ignoredTokens.map(t =>
+                `<span class="token-chip punct" style="text-decoration: line-through; opacity: 0.85;">'${t}'</span>`
+            ).join('');
+        }
+    }
+
+    function removePunctToken(tokenId) {
+        const idx = state.cleaningTokens.findIndex(t => t.id === tokenId);
+        if (idx === -1) return;
+        const tok = state.cleaningTokens[idx];
+        if (!tok.isPunct) return;
+
+        state.ignoredTokens.push(tok.text);
+        state.cleaningTokens.splice(idx, 1);
+        addPoints(5);
+
+        // Verifica se ainda restam pontuações
+        const remainingPunct = state.cleaningTokens.some(t => t.isPunct);
+        if (!remainingPunct) {
+            state.punctDone = true;
+            showFeedback('feedbackStep2A', 'success', '✔ Todas as pontuações de <code>ignore_words</code> foram eliminadas! Agora padronize as letras com <code>.lower()</code>.');
+        }
+
+        highlightPyLines([10, 11]);
+        setConsole(`Filtro ignore_words: '${tok.text}' foi descartado porque não ajuda a identificar a intenção.`);
+        renderStep2A();
+    }
+
+    function startDragTrash(e, tokenId) {
+        state.draggedTokenId = tokenId;
+    }
+
+    function allowDropTrash(e) {
+        e.preventDefault();
+        document.getElementById('trashZone').classList.add('drag-over');
+    }
+
+    function leaveDropTrash() {
+        document.getElementById('trashZone').classList.remove('drag-over');
+    }
+
+    function dropToTrash(e) {
+        e.preventDefault();
+        leaveDropTrash();
+        if (state.draggedTokenId) {
+            removePunctToken(state.draggedTokenId);
+            state.draggedTokenId = null;
+        }
+    }
+
+    function applyPunctuationFilter() {
+        const kept = [];
+        state.cleaningTokens.forEach(t => {
+            if (t.isPunct) {
+                state.ignoredTokens.push(t.text);
+            } else {
+                kept.push(t);
+            }
+        });
+        state.cleaningTokens = kept;
+        state.punctDone = true;
+
+        highlightPyLines([10, 11]);
+        setConsole(`if word not in ignore_words → ${state.ignoredTokens.length} sinais de pontuação foram ignorados.`);
+        showFeedback('feedbackStep2A', 'info', 'Pontuações removidas! Próximo passo: converter tudo para minúsculas com <code>.lower()</code>.');
+        renderStep2A();
+    }
+
+    function applyLowerFilter() {
+        state.cleaningTokens = state.cleaningTokens.map(t => ({
+            ...t,
+            text: t.text.toLowerCase(),
+            isUpper: false
+        }));
+        state.lowerDone = true;
+        addPoints(10);
+
+        highlightPyLines([12]);
+        setConsole(`word.lower() aplicado! Agora "Olá" e "olá" têm exatamente a mesma grafia.`);
+        showFeedback('feedbackStep2A', 'info', 'Todas as palavras estão em minúsculas! Agora aplique <code>stemmer.stem()</code> para extrair os radicais.');
+        renderStep2A();
+    }
+
+    function applyStemFilter() {
+        state.cleaningTokens = state.cleaningTokens.map(t => ({
+            ...t,
+            text: didacticStem(t.text),
+            isStemmed: true
+        }));
+        state.stemDone = true;
+        addPoints(15);
+
+        // Alimenta a Etapa 2B com os radicais ainda com repetições
+        state.corpusTokens = state.cleaningTokens.map(t => t.text);
+        state.setDone = false;
+        state.sortedDone = false;
+
+        highlightPyLines([12, 13]);
+        setConsole(`stemmer.stem() concluído! Os radicais foram enviados para 'stem_words' (ainda com palavras repetidas).`);
+        showFeedback('feedbackStep2A', 'success', '✔ Etapa 2A concluída! Observe abaixo na Etapa 2B que ainda existem palavras repetidas.');
+        renderStep2A();
+        renderStep2B();
+    }
+
+    /**
+     * ETAPA 2B: set() e sorted()
+     */
+    function renderStep2B() {
+        const container = document.getElementById('corpusContainer');
+        const btnSet = document.getElementById('btnApplySet');
+        const btnSorted = document.getElementById('btnApplySorted');
+        const btnVerify = document.getElementById('btnVerifyChallengeOrder');
+
+        const hasCorpus = state.corpusTokens.length > 0;
+
+        if (state.mode === 'challenge') {
+            btnSet.textContent = state.setDone ? '✔ Duplicatas Removidas (set)' : '👆 Clique nas Palavras Repetidas (set)';
+            btnSet.disabled = true; // Aluno clica nas duplicatas diretamente
+            btnSorted.style.display = 'none';
+            btnVerify.style.display = (hasCorpus && state.setDone && !state.sortedDone) ? 'inline-flex' : 'none';
+        } else {
+            btnSet.textContent = state.setDone ? '✔ set() Aplicado' : '🧬 Aplicar set() (Remover Repetições)';
+            btnSet.disabled = !hasCorpus || state.setDone;
+            btnSorted.style.display = 'inline-flex';
+            btnSorted.textContent = state.sortedDone ? '✔ sorted() Aplicado' : '🔤 Aplicar sorted() (Ordem Alfabética)';
+            btnSorted.disabled = !hasCorpus || !state.setDone || state.sortedDone;
+            btnVerify.style.display = 'none';
+        }
+
+        if (!hasCorpus) {
+            container.innerHTML = `<span style="font-size: 0.8rem; color: #94a3b8; align-self: center;">Conclua a limpeza na Etapa 2A para gerar o vocabulário final...</span>`;
+            return;
+        }
+
+        // Fase 1 da Etapa 2B: Ainda não aplicou set() -> mostrar duplicatas
+        if (!state.setDone) {
+            const seen = new Set();
+            container.innerHTML = state.corpusTokens.map((word, idx) => {
+                const isDuplicate = seen.has(word);
+                seen.add(word);
+                const clickAttr = (state.mode === 'challenge' && isDuplicate)
+                    ? `onclick="removeDuplicateToken(${idx})"`
+                    : (state.mode === 'challenge' ? `onclick="warnNotDuplicate('${word}')"` : '');
+                return `
+                    <span class="token-chip ${isDuplicate ? 'duplicate' : 'stemmed'} ${state.mode === 'challenge' ? 'clickable' : ''}" 
+                        ${clickAttr}
+                        title="${isDuplicate ? 'Palavra repetida! O set() remove esta cópia.' : 'Primeira ocorrência desta palavra'}">
+                        '${word}' ${isDuplicate ? '⚠️' : ''}
+                    </span>
+                `;
+            }).join('');
+            return;
+        }
+
+        // Fase 2 da Etapa 2B: set() já aplicado -> mostrar blocos com índices (arrastáveis no modo desafio)
+        container.innerHTML = state.corpusTokens.map((word, idx) => `
+            <div class="indexed-word ${state.sortedDone ? 'sorted-ok' : ''}"
+                draggable="${!state.sortedDone}"
+                ondragstart="startDragCorpus(event, ${idx})"
+                ondragover="allowDropCorpus(event)"
+                ondrop="dropCorpus(event, ${idx})"
+                title="${state.sortedDone ? 'Posição fixa no vocabulário' : 'Arraste para reordenar em ordem alfabética'}">
+                <span class="idx-num">[${idx}]</span>
+                <span class="word-txt">'${word}'</span>
+            </div>
+        `).join('');
+    }
+
+    function removeDuplicateToken(index) {
+        const word = state.corpusTokens[index];
+        state.corpusTokens.splice(index, 1);
+        addPoints(10);
+
+        // Verifica se ainda há duplicatas
+        const uniqueCount = new Set(state.corpusTokens).size;
+        if (uniqueCount === state.corpusTokens.length) {
+            state.setDone = true;
+            showFeedback('feedbackStep2B', 'success', '✔ Muito bem! Você eliminou todas as repetições como o <code>set()</code> faz. Agora <strong>arraste os blocos</strong> para colocá-los em ordem alfabética (A → Z) e clique em <em>Validar Vocabulário Final</em>!');
+        }
+        highlightPyLines([15]);
+        setConsole(`set(): cópia repetida de '${word}' removida.`);
+        renderStep2B();
+    }
+
+    function warnNotDuplicate(word) {
+        showFeedback('feedbackStep2B', 'warn', `Atenção: '${word}' é a primeira vez que aparece! Clique apenas nas cópias repetidas marcadas com ⚠️.`);
+    }
+
+    function applySetDeduplication() {
+        const before = state.corpusTokens.length;
+        state.corpusTokens = Array.from(new Set(state.corpusTokens));
+        state.setDone = true;
+
+        // Verifica se por acaso já estava ordenado
+        const sortedCopy = [...state.corpusTokens].sort((a, b) => a.localeCompare(b, 'pt-BR'));
+        if (JSON.stringify(state.corpusTokens) === JSON.stringify(sortedCopy) && state.corpusTokens.length <= 1) {
+            state.sortedDone = true;
+        }
+
+        highlightPyLines([15]);
+        setConsole(`list(set(stem_words)) reduziu de ${before} para ${state.corpusTokens.length} palavras únicas!`);
+        showFeedback('feedbackStep2B', 'info', 'Repetições eliminadas com <code>set()</code>! Agora clique em <code>sorted()</code> para fixar a ordem alfabética.');
+        renderStep2B();
+    }
+
+    function applySortedOrder() {
+        state.corpusTokens.sort((a, b) => a.localeCompare(b, 'pt-BR'));
+        state.classes.sort((a, b) => a.localeCompare(b, 'pt-BR'));
+        state.sortedDone = true;
+
+        highlightPyLines([15, 16, 17, 18]);
+        setConsole(`sorted() aplicado e pickle.dump() executado! Arquivos 'words.pkl' e 'classes.pkl' gravados com sucesso.`);
+        showFeedback('feedbackStep2B', 'success', '🎉 Vocabulário único e ordenado! Os arquivos <code>words.pkl</code> e <code>classes.pkl</code> foram gerados ao lado.');
+        renderStep2B();
+        renderStep1();
+        renderPKLOutput();
+    }
+
+    // Drag & Drop para ordenação alfabética no Modo Desafio
+    function startDragCorpus(e, idx) {
+        state.draggedCorpusIdx = idx;
+    }
+
+    function allowDropCorpus(e) {
+        e.preventDefault();
+    }
+
+    function dropCorpus(e, targetIdx) {
+        e.preventDefault();
+        if (state.draggedCorpusIdx === null || state.draggedCorpusIdx === targetIdx) return;
+
+        const movedItem = state.corpusTokens.splice(state.draggedCorpusIdx, 1)[0];
+        state.corpusTokens.splice(targetIdx, 0, movedItem);
+        state.draggedCorpusIdx = null;
+        renderStep2B();
+    }
+
+    function verifyChallengeCorpus() {
+        const expected = [...state.corpusTokens].sort((a, b) => a.localeCompare(b, 'pt-BR'));
+        if (JSON.stringify(state.corpusTokens) === JSON.stringify(expected)) {
+            state.classes.sort((a, b) => a.localeCompare(b, 'pt-BR'));
+            state.sortedDone = true;
+            addPoints(30);
+            highlightPyLines([15, 16, 17, 18]);
+            setConsole(`Parabéns! Ordem alfabética perfeita! 'words.pkl' e 'classes.pkl' desbloqueados.`);
+            showFeedback('feedbackStep2B', 'success', '🏆 Perfeito! Você organizou o vocabulário em ordem alfabética exata e desbloqueou os arquivos <code>.pkl</code>!');
+            renderStep2B();
+            renderStep1();
+            renderPKLOutput();
+        } else {
+            showFeedback('feedbackStep2B', 'error', 'Quase lá! Ainda há palavras fora da ordem alfabética (A → Z). Arraste os blocos para ajustar.');
+        }
+    }
+
+    /**
+     * Renderização da Saída Final (.pkl)
+     */
+    function renderPKLOutput() {
+        const card = document.getElementById('pklOutputCard');
+        const status = document.getElementById('pklLockStatus');
+        const wordsEl = document.getElementById('pklWordsContent');
+        const classesEl = document.getElementById('pklClassesContent');
+        const wordsLen = document.getElementById('pklWordsLen');
+        const classesLen = document.getElementById('pklClassesLen');
+
+        if (state.sortedDone) {
+            card.classList.add('unlocked');
+            status.textContent = '✅ Gravados com pickle.dump()';
+            status.style.color = '#059669';
+            wordsEl.textContent = JSON.stringify(state.corpusTokens);
+            classesEl.textContent = JSON.stringify(state.classes);
+            wordsLen.textContent = `${state.corpusTokens.length} palavras`;
+            classesLen.textContent = `${state.classes.length} classes`;
+        } else {
+            card.classList.remove('unlocked');
+            status.textContent = '🔒 Em construção';
+            status.style.color = '#64748b';
+            wordsEl.textContent = state.corpusTokens.length > 0
+                ? `[...aguardando set() e sorted()...]`
+                : `[]`;
+            classesEl.textContent = state.classes.length > 0
+                ? JSON.stringify(state.classes) + ' (não ordenado)'
+                : `[]`;
+            wordsLen.textContent = `${state.corpusTokens.length} itens`;
+            classesLen.textContent = `${state.classes.length} classes`;
+        }
+    }
+
+    /**
+     * Auxiliares de UI (Código Python e Feedbacks)
+     */
+    function highlightPyLines(lineNumbers) {
+        document.querySelectorAll('.py-line').forEach(el => el.classList.remove('active'));
+        lineNumbers.forEach(num => {
+            const el = document.getElementById(`py-${num}`);
+            if (el) el.classList.add('active');
+        });
+        const badge = document.getElementById('codeStepBadge');
+        if (lineNumbers.length === 0) {
+            badge.textContent = 'Aguardando';
+        } else if (lineNumbers[0] <= 8) {
+            badge.textContent = 'Etapa 1';
+        } else if (lineNumbers[0] <= 13) {
+            badge.textContent = 'Etapa 2A';
+        } else {
+            badge.textContent = 'Etapa 2B';
+        }
+    }
+
+    function setConsole(msg) {
+        document.getElementById('consoleOutput').textContent = msg;
+    }
+
+    function showFeedback(elementId, type, html) {
+        const el = document.getElementById(elementId);
+        el.className = `feedback-strip show ${type}`;
+        el.innerHTML = html;
+    }
+
+    function clearFeedback(elementId) {
+        const el = document.getElementById(elementId);
+        el.className = 'feedback-strip';
+        el.innerHTML = '';
+    }
+
+    window.onload = init;
+</script>
+</body>
+</html>
